@@ -8,6 +8,7 @@ import { io, type Socket } from "socket.io-client"
 import type { z } from "zod"
 
 import { socketPayloads, type SocketEvent, type SocketPayload } from "./socketPayloads"
+import { getToken } from "./authToken"
 
 type ServerToClientEvents = { [E in SocketEvent]: (payload: unknown) => void }
 
@@ -15,7 +16,7 @@ interface ClientToServerEvents {
   join_trip: (tripId: string) => void
   /** No server handler; kept for forward compatibility. */
   leave_trip: (tripId: string) => void
-  typing_start: (payload: { tripId: string; userName: string | null | undefined }) => void
+  typing_start: (payload: { tripId: string }) => void
   typing_stop: (payload: { tripId: string }) => void
 }
 
@@ -27,6 +28,7 @@ export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io(SOC
   autoConnect: false,
   withCredentials: true,
   transports: ["websocket"],
+  auth: (callback) => callback({ token: getToken() }),
 })
 
 /**

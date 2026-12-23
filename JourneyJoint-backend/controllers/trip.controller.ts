@@ -18,6 +18,7 @@ import Memory from "../models/memory.model.ts";
 import TripRevision from "../models/tripRevision.model.ts";
 import { canLeaveTrip } from "../lib/tripPermissions.ts";
 import { splitMinorUnits } from "../lib/money.ts";
+import { removeTripRoomSockets, removeUserFromTripRoom } from "../lib/socketRooms.ts";
 import { currentUser } from "../middleware/auth.ts";
 import { currentTrip, findMember } from "../middleware/membership.ts";
 import Trip, { type TripDocument, type TripFields, type TripRole } from "../models/trip.model.ts";
@@ -183,6 +184,7 @@ export const removeTripMember = handle(tripRoutes.removeMember, async ({ params,
   trip.members.pull({ user: params.userId });
   refreshUnrecordedFundRequests(trip);
   await trip.save();
+  await removeUserFromTripRoom(socketServer(req), trip._id.toString(), params.userId);
   await bumpRevisionFor(req, trip._id, "members");
   return success({ removed: true as const });
 });
@@ -193,6 +195,7 @@ export const leaveTrip = handle(tripRoutes.leave, async (_input, req) => {
   trip.members.pull({ user: currentUser(req)._id });
   refreshUnrecordedFundRequests(trip);
   await trip.save();
+  await removeUserFromTripRoom(socketServer(req), trip._id.toString(), currentUser(req)._id.toString());
   await bumpRevisionFor(req, trip._id, "members");
   return success({ left: true as const });
 });
@@ -254,6 +257,7 @@ export const deleteTrip = handle(tripRoutes.delete, async ({ body }, req) => {
     TripRevision.deleteMany({ trip: trip._id }),
   ]);
   await trip.deleteOne();
+  await removeTripRoomSockets(socketServer(req), trip._id.toString());
   return success({ deleted: true as const });
 });
 

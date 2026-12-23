@@ -25,13 +25,9 @@ export const bearerToken = (req: Request): string | null => {
   return scheme?.toLowerCase() === "bearer" && token ? token : null;
 };
 
-/**
- * The user id a valid token names, or null for a missing, malformed or expired token. Never
- * throws: callers decide whether no user is a 401 (protect) or just "count by IP" (rate limiter).
- */
-export const userIdFromRequest = (req: Request): string | null => {
-  const token = bearerToken(req);
-  if (!token) return null;
+/** The user id a valid session token names, or null for a missing, malformed or expired token. */
+export const userIdFromToken = (token: unknown): string | null => {
+  if (typeof token !== "string" || !token) return null;
   try {
     const payload = jwt.verify(token, config.JWT_SECRET);
     return typeof payload === "object" && typeof payload.sub === "string" ? payload.sub : null;
@@ -39,3 +35,9 @@ export const userIdFromRequest = (req: Request): string | null => {
     return null;
   }
 };
+
+/**
+ * The user id a valid token names, or null for a missing, malformed or expired token. Never
+ * throws: callers decide whether no user is a 401 (protect) or just "count by IP" (rate limiter).
+ */
+export const userIdFromRequest = (req: Request): string | null => userIdFromToken(bearerToken(req));

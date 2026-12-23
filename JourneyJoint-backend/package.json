@@ -9,6 +9,7 @@
     "test": "jest",
     "test:itinerary": "node --experimental-strip-types --test tests/itinerary.test.ts",
     "test:currency": "node --experimental-strip-types --test tests/currency.test.ts",
+    "test:socket-security": "node --experimental-strip-types --test tests/socket-security.test.ts",
     "test:watch": "jest --watch",
     "docs:validate": "node scripts/validate-openapi.ts",
     "typecheck": "tsc --noEmit",

@@ -35,7 +35,7 @@ const useDiscussion = () => {
 
     if (currentUser && value.length > 0 && !isTypingRef.current) {
       isTypingRef.current = true
-      socket.emit("typing_start", { tripId, userName: currentUser.name })
+      if (tripId) socket.emit("typing_start", { tripId })
     }
 
     if (typingTimeoutRef.current) clearTimeout(typingTimeoutRef.current)

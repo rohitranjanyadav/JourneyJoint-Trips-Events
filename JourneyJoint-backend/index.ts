@@ -6,6 +6,16 @@ import compression from 'compression';
 import dotenv from 'dotenv';
 import { Server } from "socket.io";
 import http from "http";
+import {
+  assertClientOriginsConfigured,
+  createCorsOrigin,
+  parseClientOrigins,
+} from "./lib/cors.ts";
+import {
+  authenticateSocketUser,
+  socketTokenFromHandshake,
+  socketUserMayAccessTrip,
+} from "./lib/socketAccess.ts";
 
 import connectDB from './config/database.ts';
 import { describeRateLimits, trustProxy } from './config/rateLimits.ts';
@@ -55,21 +65,9 @@ if (!process.env.JWT_SECRET) {
  *
  * CLIENT_URL takes a comma-separated list, so preview deployments can be added without a release.
  */
-const allowedOrigins = (process.env.CLIENT_URL ?? '')
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
-
-const corsOrigin = (
-  origin: string | undefined,
-  callback: (err: Error | null, allow?: boolean) => void,
-): void => {
-  // No Origin: a mobile app, curl, or a same-origin request. Nothing to check.
-  if (!origin) return callback(null, true);
-  // Unset CLIENT_URL keeps development open rather than silently breaking a local web client.
-  if (!allowedOrigins.length) return callback(null, true);
-  return callback(null, allowedOrigins.includes(origin));
-};
+const allowedOrigins = parseClientOrigins(process.env.CLIENT_URL);
+assertClientOriginsConfigured(process.env.NODE_ENV, allowedOrigins);
+const corsOrigin = createCorsOrigin(allowedOrigins);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -92,6 +90,17 @@ const io = new Server(server, {
   }
 });
 
+io.use(async (socket, next) => {
+  try {
+    const user = await authenticateSocketUser(socketTokenFromHandshake(socket.handshake));
+    if (!user) return next(new Error("Unauthorized"));
+    socket.data.userId = user.userId;
+    socket.data.userName = user.userName;
+    next();
+  } catch (error) {
+    next(error instanceof Error ? error : new Error("Socket authentication failed"));
+  }
+});
 
 app.set("socketio", io);
 
@@ -133,18 +142,39 @@ if (process.env.NODE_ENV === 'development') {
 io.on("connection", (socket) => {
   console.log("User Connected:", socket.id);
 
-  socket.on("join_trip", (tripId) => {
-    socket.join(tripId);
+  const mayAccessTrip = async (tripId: string): Promise<boolean> => {
+    try {
+      return await socketUserMayAccessTrip(tripId, socket.data.userId);
+    } catch (error) {
+      console.error("Socket trip membership check failed:", error);
+      socket.disconnect(true);
+      return false;
+    }
+  };
+
+  socket.on("join_trip", async (tripId: unknown) => {
+    if (typeof tripId !== "string" || !await mayAccessTrip(tripId)) return;
+    await socket.join(tripId);
     console.log(`User joined trip room: ${tripId}`);
   });
 
-  socket.on("typing_start", ({ tripId, userName }) => {
-    // Broadcast to everyone in the trip EXCEPT the sender
-    socket.to(tripId).emit("user_typing", { userName, isTyping: true });
+  socket.on("leave_trip", async (tripId: unknown) => {
+    if (typeof tripId !== "string") return;
+    await mayAccessTrip(tripId);
+    await socket.leave(tripId);
   });
 
-  // When a user stops typing
-  socket.on("typing_stop", ({ tripId }) => {
+  socket.on("typing_start", async (payload: unknown) => {
+    if (typeof payload !== "object" || payload === null || !("tripId" in payload)) return;
+    const tripId = payload.tripId;
+    if (typeof tripId !== "string" || !await mayAccessTrip(tripId)) return;
+    socket.to(tripId).emit("user_typing", { userName: socket.data.userName, isTyping: true });
+  });
+
+  socket.on("typing_stop", async (payload: unknown) => {
+    if (typeof payload !== "object" || payload === null || !("tripId" in payload)) return;
+    const tripId = payload.tripId;
+    if (typeof tripId !== "string" || !await mayAccessTrip(tripId)) return;
     socket.to(tripId).emit("user_typing", { isTyping: false });
   });
 
