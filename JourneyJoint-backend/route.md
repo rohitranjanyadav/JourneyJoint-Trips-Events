@@ -433,11 +433,12 @@ Pass `resourceType`, `deliveryType` and `format` through to `/files/finalize` un
 | PUT | `/trips/:tripId` | Owner or editor | `200 Trip` |
 | PATCH | `/trips/:tripId/role` | Owner | `200 Trip` |
 | PATCH | `/trips/:tripId/budget` | Owner or editor | `200 Budget` |
-| POST | `/itinerary/addActivity` | Trip member | `201 Itinerary` (`200` on replay) |
+| POST | `/itinerary/addActivity` | Owner or editor | `201 Itinerary` (`200` on replay) |
 | GET | `/itinerary/getTripItinerary/:tripId` | Trip member | `200 itinerary data` |
-| POST | `/itinerary/activity/status` | Trip member | `200 Itinerary` |
+| PUT | `/itinerary/activity/:itineraryId/:activityId` | Owner or editor | `200 Itinerary` |
+| POST | `/itinerary/activity/status` | Owner or editor | `200 Itinerary` |
 | POST | `/itinerary/activity/comment` | Trip member | `200 Itinerary` |
-| DELETE | `/itinerary/activity/:itineraryId/:activityId/:tripId` | Trip member | `200 Itinerary` |
+| DELETE | `/itinerary/activity/:itineraryId/:activityId/:tripId` | Owner or editor | `200 Itinerary` |
 | POST | `/expenses/add/:tripId` | Owner or editor | `201 Expense` (`200` on replay) |
 | GET | `/expenses/debts/:tripId` | Trip member | `200 DebtSummary` |
 | GET | `/expenses/trip/:tripId/debts` | Trip member; deprecated alias | `200 DebtSummary` |
@@ -762,11 +763,12 @@ Replaces the trip budget total and complete category object. Requires `owner` or
 
 ## Itinerary routes
 
-All itinerary routes require authentication, but the current controllers do not independently verify trip membership or a trip role.
+All itinerary routes require authentication and trip membership. Creating, updating, deleting, and changing completion status requires the owner or editor role; comments and reads remain available to every trip member.
 
 ### `POST /itinerary/addActivity`
 
 Creates the dated itinerary and/or named section if needed, adds an activity, and emits `activity_added`.
+The activity date must be within the trip's inclusive start and end calendar dates.
 
 **JSON body:**
 
@@ -800,6 +802,29 @@ Creates the dated itinerary and/or named section if needed, adds an activity, an
 - `201`: `{ success: true, message: "Activity added successfully", data: Itinerary }`.
 - `200`: `{ success: true, message: "Activity was already added", data: Itinerary }` when this `clientRef` already exists on the trip.
 - Errors: `400`, `401`, `403`, `404`, `429`, `500`.
+
+### `PUT /itinerary/activity/:itineraryId/:activityId`
+
+Updates an activity, or moves it to another calendar day within the same trip. The request is strict: fields other than `title`, `date`, `time`, `place`, `notes`, and `isDone` are rejected. Date-only values (`YYYY-MM-DD`) are compared as calendar dates without timezone conversion. An existing activity outside the trip's dates remains readable, but an update must move it to a valid date.
+
+| Path parameter | Type | Required |
+| --- | --- | --- |
+| `itineraryId` | `MongoId` | Yes |
+| `activityId` | `MongoId` | Yes |
+
+```json
+{
+  "title": "Meet at the trailhead",
+  "date": "2026-10-03",
+  "time": "07:30",
+  "place": { "name": "Old Goa" },
+  "notes": "Bring water.",
+  "isDone": false
+}
+```
+
+- `200`: `{ success: true, data: Itinerary }`.
+- Errors: `400` for invalid fields or a date outside the trip, `401`, `403` for non-members or viewers, `404` when the activity does not belong to the trip, `500`.
 
 ### `GET /itinerary/getTripItinerary/:tripId`
 
@@ -848,7 +873,7 @@ Sets one activity's `isDone` value and emits `activity_updated` to the supplied 
 
 `isDone` is a target state, not a flip: send `true` or `false` explicitly. A flip replayed twice from an offline queue undoes itself, so a missing or non-boolean value is rejected instead of being written through.
 
-- `200`: `{ success: true, data: Itinerary | null }`.
+- `200`: `{ success: true, data: Itinerary }`.
 - `400`: `isDone` missing or not a boolean.
 - Other errors: `401`, `403`, `404`, `429`, `500`.
 
@@ -875,7 +900,7 @@ Adds a comment by the current user to an activity.
 
 ### `DELETE /itinerary/activity/:itineraryId/:activityId/:tripId`
 
-Deletes an embedded activity and emits `activity_deleted` with `{ itineraryId, activityId }`.
+Deletes an embedded activity from the itinerary day and emits `activity_deleted` with `{ itineraryId, activityId }`. The day and activity must belong to the caller's trip.
 
 | Path parameter | Type | Required |
 | --- | --- | --- |
@@ -1443,4 +1468,3 @@ Connect Socket.IO to the same origin as the HTTP API.
 - Expense creation reads the trip from the URL only; body `selectedTripId` is ignored.
 - `yourBalance` in the debt summary is no longer always `0`.
 - Activity status and checklist toggles require an explicit boolean; a missing value is `400` rather than a silent write.
-

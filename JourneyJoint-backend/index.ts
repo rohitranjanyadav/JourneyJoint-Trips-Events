@@ -22,6 +22,7 @@ import itinerary from './routes/itinerary.routes.ts';
 import expense from './routes/expense.routes.ts';
 import checklistRouter from './routes/checklist.router.ts';
 import fileRouter from './routes/uploadRoutes.ts';
+import memoriesRouter from './routes/memories.routes.ts';
 import messageRouter from './routes/message.router.ts';
 import aiRouter from './routes/ai.routes.ts';
 import creditsRouter from './routes/credits.routes.ts';
@@ -161,6 +162,7 @@ app.use("/api/itinerary", itinerary);
 app.use("/api/expenses", expense);
 app.use("/api/checklist", checklistRouter);
 app.use("/api/files", fileRouter);
+app.use("/api/memories", memoriesRouter);
 app.use("/api/discussion", messageRouter)
 app.use("/api/ai", aiRouter);
 app.use("/api/credits", creditsRouter);

@@ -5,7 +5,7 @@
 
 import type { BudgetEstimate } from "../../contract/ai.ts";
 import type { ActivityType } from "../../contract/itinerary.ts";
-import type { BudgetCategories, BudgetCategory } from "../../contract/trips.ts";
+import type { BudgetCategories, BudgetCategory, TripCurrency } from "../../contract/trips.ts";
 
 const CATEGORY_BY_TYPE: Record<ActivityType, BudgetCategory> = {
   Flight: "Transport",
@@ -18,7 +18,13 @@ const CATEGORY_BY_TYPE: Record<ActivityType, BudgetCategory> = {
   Other: "Other",
 };
 
-const round = (value: number) => Math.round(value * 100) / 100;
+function toMinorUnits(major: number): number {
+  const minor = Math.round((major + Number.EPSILON) * 100);
+  if (!Number.isSafeInteger(minor) || minor < 0) {
+    throw new RangeError("Estimated costs must fit in non-negative safe minor units.");
+  }
+  return minor;
+}
 
 export function estimateBudget({
   days,
@@ -28,15 +34,19 @@ export function estimateBudget({
 }: {
   days: readonly { activities: readonly { estCostPerPerson: number; type: ActivityType }[] }[];
   partySize: number;
-  currency: string;
+  currency: TripCurrency;
   tripBudget: { total?: number | null } | null | undefined;
 }): BudgetEstimate {
+  if (!Number.isSafeInteger(partySize) || partySize < 1) {
+    throw new RangeError("Party size must be a positive safe integer.");
+  }
+
   const byCategory: BudgetCategories = { Food: 0, Transport: 0, Activities: 0, Shopping: 0, Hotel: 0, Other: 0 };
   let perPerson = 0;
 
   for (const day of days) {
     for (const activity of day.activities) {
-      const cost = Math.max(0, Number(activity.estCostPerPerson) || 0);
+      const cost = toMinorUnits(Math.max(0, Number(activity.estCostPerPerson) || 0));
       perPerson += cost;
       byCategory[CATEGORY_BY_TYPE[activity.type] ?? "Other"] += cost * partySize;
     }
@@ -44,20 +54,22 @@ export function estimateBudget({
 
   const total = perPerson * partySize;
   const budgetTotal = Number(tripBudget?.total) || 0;
+  if (
+    !Number.isSafeInteger(perPerson)
+    || !Number.isSafeInteger(total)
+    || !Number.isSafeInteger(budgetTotal)
+    || budgetTotal < 0
+    || !Object.values(byCategory).every(Number.isSafeInteger)
+  ) {
+    throw new RangeError("Estimated totals must fit in safe minor units.");
+  }
 
   return {
     currency,
     partySize,
-    perPerson: round(perPerson),
-    total: round(total),
-    byCategory: {
-      Food: round(byCategory.Food),
-      Transport: round(byCategory.Transport),
-      Activities: round(byCategory.Activities),
-      Shopping: round(byCategory.Shopping),
-      Hotel: round(byCategory.Hotel),
-      Other: round(byCategory.Other),
-    },
+    perPerson,
+    total,
+    byCategory,
     tripBudgetTotal: budgetTotal,
     overBudget: budgetTotal > 0 && total > budgetTotal,
     note: "Estimated activity, food and local costs only. Stays and travel to the destination aren't included.",

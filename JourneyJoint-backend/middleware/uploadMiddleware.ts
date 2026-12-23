@@ -9,6 +9,7 @@ import cloudinary from "../config/cloudinary.ts";
 import { fileRoutes } from "../contract/files.ts";
 import { isPublicScope } from "../lib/files.ts";
 import { HttpError } from "../lib/http.ts";
+import { MAX_HIGHLIGHT_PHOTO_BYTES } from "../contract/memories.ts";
 
 /** A field from a parsed query string or multipart body, or undefined. */
 function readField(source: unknown, key: string): unknown {
@@ -24,11 +25,12 @@ async function uploadParams(req: Request, file: Express.Multer.File): Promise<Up
   //
   // The scope is read from the query string, not the body: with multipart, a body field is only
   // parsed if it appears before the file part, and clients can't be relied on to order it.
-  const cover = isPublicScope(readField(req.query, "scope") ?? readField(req.body, "scope"));
+  const memoryPhoto = req.method === "POST" && /\/photos\/?$/.test(req.path);
+  const cover = memoryPhoto || isPublicScope(readField(req.query, "scope") ?? readField(req.body, "scope"));
 
   return {
-    folder: "TripTribe",
-    resource_type: "auto",
+    folder: memoryPhoto ? "TripTribe/Highlights" : "TripTribe",
+    resource_type: memoryPhoto ? "image" : "auto",
     type: cover ? "upload" : "authenticated",
     public_id: Date.now() + "-" + file.originalname,
   };
@@ -87,10 +89,11 @@ const upload = multer({ storage, limits: { fileSize: MAX_UPLOAD_BYTES } });
  * (ours or Cloudinary's), 400 for a malformed multipart request, 502 for anything Cloudinary threw
  * while the file streamed. Without this every one of these became a generic 500.
  */
-function uploadError(err: unknown): HttpError {
+function uploadError(err: unknown, maxBytes: number): HttpError {
+  if (err instanceof HttpError) return err;
   if (err instanceof multer.MulterError) {
     if (err.code === "LIMIT_FILE_SIZE") {
-      return new HttpError(413, `File is too large. The limit is ${Math.round(MAX_UPLOAD_BYTES / 1024 / 1024)}MB.`);
+      return new HttpError(413, `File is too large. The limit is ${Math.round(maxBytes / 1024 / 1024)}MB.`);
     }
     return new HttpError(400, err.message);
   }
@@ -107,11 +110,67 @@ function uploadError(err: unknown): HttpError {
  * Streams the request's single `file` part to Cloudinary and sets `req.file`. Only upload
  * failures are translated; it runs after `protect`, whose errors pass through untouched.
  */
-export const uploadSingleFile: RequestHandler = (req, res, next) => {
-  upload.single(fileRoutes.uploadRaw.multipart.file)(req, res, (err?: unknown) => {
-    if (err) next(uploadError(err));
+function runUpload(middleware: RequestHandler, maxBytes: number): RequestHandler {
+  return (req, res, next) => {
+    middleware(req, res, (err?: unknown) => {
+    if (err) next(uploadError(err, maxBytes));
     else next();
-  });
+    });
+  };
+}
+
+export const uploadSingleFile: RequestHandler = runUpload(
+  upload.single(fileRoutes.uploadRaw.multipart.file),
+  MAX_UPLOAD_BYTES,
+);
+
+const allowedTripFileTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+const tripFileUpload = multer({
+  storage,
+  limits: { fileSize: 10 * 1024 * 1024 },
+  fileFilter(_req, file, callback) {
+    if (!allowedTripFileTypes.has(file.mimetype.toLowerCase())) {
+      callback(new HttpError(400, "Upload a PDF, JPG or PNG file."));
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+export const uploadSingleTripFile: RequestHandler = (req, res, next) => {
+  const isPublicCover = isPublicScope(readField(req.query, "scope"));
+  const middleware = isPublicCover
+    ? upload.single(fileRoutes.uploadRaw.multipart.file)
+    : tripFileUpload.single(fileRoutes.uploadRaw.multipart.file);
+  const maxBytes = isPublicCover ? MAX_UPLOAD_BYTES : 10 * 1024 * 1024;
+  runUpload(middleware, maxBytes)(req, res, next);
 };
+
+const allowedPhotoMimeTypes = new Set([
+  "image/avif",
+  "image/gif",
+  "image/heic",
+  "image/heif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
+
+const photoUpload = multer({
+  storage,
+  limits: { fileSize: MAX_HIGHLIGHT_PHOTO_BYTES },
+  fileFilter(_req, file, callback) {
+    if (!allowedPhotoMimeTypes.has(file.mimetype.toLowerCase())) {
+      callback(new HttpError(400, "Only photo image files are allowed; videos and documents aren't accepted."));
+      return;
+    }
+    callback(null, true);
+  },
+});
+
+export const uploadSingleHighlightPhoto: RequestHandler = runUpload(
+  photoUpload.single(fileRoutes.uploadRaw.multipart.file),
+  MAX_HIGHLIGHT_PHOTO_BYTES,
+);
 
 export default upload;

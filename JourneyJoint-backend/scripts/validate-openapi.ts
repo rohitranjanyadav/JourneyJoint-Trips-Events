@@ -20,6 +20,7 @@ import healthRoutes from "../routes/health.ts";
 import homeRoutes from "../routes/home.routes.ts";
 import itineraryRoutes from "../routes/itinerary.routes.ts";
 import discussionRoutes from "../routes/message.router.ts";
+import memoriesRoutes from "../routes/memories.routes.ts";
 import placesRoutes from "../routes/places.routes.ts";
 import syncRoutes from "../routes/sync.routes.ts";
 import templateRoutes from "../routes/template.routes.ts";
@@ -40,6 +41,7 @@ const mounted: [string, Router][] = [
   ["/expenses", expenseRoutes],
   ["/checklist", checklistRoutes],
   ["/files", fileRoutes],
+  ["/memories", memoriesRoutes],
   ["/discussion", discussionRoutes],
   ["/sync", syncRoutes],
   ["/devices", deviceRoutes],

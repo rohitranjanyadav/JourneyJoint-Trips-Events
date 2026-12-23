@@ -11,7 +11,7 @@ import { z } from "zod";
 import { Acknowledged, Id, IsoDateTime, ok, route } from "./http.ts";
 import { ActivityType } from "./itinerary.ts";
 import { ActivityPlace } from "./places.ts";
-import { BudgetCategories, BudgetCategory } from "./trips.ts";
+import { BudgetCategories, BudgetCategory, TripCurrency } from "./trips.ts";
 
 /* ------------------------------------------------------------------ *
  * Request fields
@@ -88,12 +88,12 @@ export type AiWeatherDay = z.infer<typeof AiWeatherDay>;
 
 /** Computed in code from the proposal's per-person activity costs, not written by the model. */
 export const BudgetEstimate = z.object({
-  currency: z.string(),
-  partySize: z.number(),
-  perPerson: z.number(),
-  total: z.number(),
+  currency: TripCurrency,
+  partySize: z.number().int().positive(),
+  perPerson: z.number().int().safe().nonnegative(),
+  total: z.number().int().safe().nonnegative(),
   byCategory: BudgetCategories,
-  tripBudgetTotal: z.number(),
+  tripBudgetTotal: z.number().int().safe().nonnegative(),
   overBudget: z.boolean(),
   note: z.string(),
 });

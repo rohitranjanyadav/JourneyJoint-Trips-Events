@@ -14,6 +14,7 @@ import { fileRoutes } from "./files.ts";
 import { healthRoutes } from "./health.ts";
 import { homeRoutes } from "./home.ts";
 import { itineraryRoutes } from "./itinerary.ts";
+import { memoryRoutes } from "./memories.ts";
 import { placeRoutes } from "./places.ts";
 import { syncRoutes } from "./sync.ts";
 import { templateRoutes } from "./templates.ts";
@@ -33,6 +34,7 @@ export const apiRoutes = {
   health: healthRoutes,
   home: homeRoutes,
   itinerary: itineraryRoutes,
+  memories: memoryRoutes,
   places: placeRoutes,
   sync: syncRoutes,
   templates: templateRoutes,
@@ -53,6 +55,7 @@ export * from "./health.ts";
 export * from "./home.ts";
 export * from "./http.ts";
 export * from "./itinerary.ts";
+export * from "./memories.ts";
 export * from "./places.ts";
 export * from "./sync.ts";
 export * from "./templates.ts";

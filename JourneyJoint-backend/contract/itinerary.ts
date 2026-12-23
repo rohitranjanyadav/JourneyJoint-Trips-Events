@@ -112,6 +112,19 @@ export const AddActivityBody = z.object({
 });
 export type AddActivityBody = z.input<typeof AddActivityBody>;
 
+export const UpdateActivityBody = z
+  .object({
+    title: z.string().trim().min(1, "title is required"),
+    /** A calendar date (`YYYY-MM-DD`) or a valid date-time; date-only values are not timezone-shifted. */
+    date: z.string().min(1, "date is required").refine((value) => !Number.isNaN(Date.parse(value)), "date is not a valid date."),
+    time: optionalText,
+    place: ActivityPlace.nullish(),
+    notes: optionalText,
+    isDone: z.boolean(),
+  })
+  .strict();
+export type UpdateActivityBody = z.input<typeof UpdateActivityBody>;
+
 export const SetActivityStatusBody = z.object({
   itineraryId: idField("itineraryId"),
   activityId: idField("activityId"),
@@ -159,6 +172,14 @@ export const itineraryRoutes = {
     path: "/itinerary/addActivity",
     body: AddActivityBody,
     response: z.object({ success: z.literal(true), message: z.string(), data: ItineraryDay }),
+  }),
+  /** Updates or moves an activity to a date within the trip. */
+  updateActivity: route({
+    method: "PUT",
+    path: "/itinerary/activity/:itineraryId/:activityId",
+    params: z.object({ itineraryId: idField("itineraryId"), activityId: idField("activityId") }),
+    body: UpdateActivityBody,
+    response: ok(ItineraryDay),
   }),
   /** Comment authors are populated with `name` and `imageUrl`. */
   tripItinerary: route({

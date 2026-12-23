@@ -12,6 +12,10 @@ export type TripRole = z.infer<typeof TripRole>;
 export const TripSource = z.enum(["manual", "ai", "template"]);
 export type TripSource = z.infer<typeof TripSource>;
 
+export const TRIP_CURRENCIES = ["NPR", "INR", "USD"] as const;
+export const TripCurrency = z.enum(TRIP_CURRENCIES);
+export type TripCurrency = z.infer<typeof TripCurrency>;
+
 export const TripImage = z.object({
   url: z.string().nullish(),
   public_id: z.string().nullish(),
@@ -30,18 +34,18 @@ export const BudgetCategory = z.enum(BUDGET_CATEGORIES);
 export type BudgetCategory = z.infer<typeof BudgetCategory>;
 
 export const BudgetCategories = z.object({
-  Food: z.number(),
-  Transport: z.number(),
-  Activities: z.number(),
-  Hotel: z.number(),
-  Shopping: z.number(),
-  Other: z.number(),
+  Food: z.number().int().safe().nonnegative(),
+  Transport: z.number().int().safe().nonnegative(),
+  Activities: z.number().int().safe().nonnegative(),
+  Hotel: z.number().int().safe().nonnegative(),
+  Shopping: z.number().int().safe().nonnegative(),
+  Other: z.number().int().safe().nonnegative(),
 });
 export type BudgetCategories = z.infer<typeof BudgetCategories>;
 
 export const Budget = z.object({
-  total: z.number(),
-  currency: z.string(),
+  total: z.number().int().safe().nonnegative(),
+  currency: TripCurrency,
   categories: BudgetCategories,
 });
 export type Budget = z.infer<typeof Budget>;
@@ -58,6 +62,7 @@ export const Trip = z.object({
   startDate: IsoDateTime,
   endDate: IsoDateTime,
   budget: Budget,
+  hasExpenses: z.boolean().optional(),
   createdBy: ref(UserSummary),
   /** Resolved from `location` by the server, lazily. */
   place: TripPlace.nullish(),
@@ -95,6 +100,7 @@ export const CreateTripBody = z
     ),
     startDate: dateInput("Start date"),
     endDate: dateInput("End date"),
+    currency: TripCurrency.default("NPR"),
   })
   .refine((body) => body.endDate >= body.startDate, "End date cannot be before start date");
 export type CreateTripBody = z.input<typeof CreateTripBody>;
@@ -132,6 +138,7 @@ export type TripMemberInput = z.input<typeof TripMemberInput>;
 export const UpdateTripBody = z.object({
   tripName: z.string().trim().min(1, "Trip name can't be empty.").optional(),
   name: z.string().trim().min(1, "Trip name can't be empty.").optional(),
+  location: z.string().trim().min(1, "Place can't be empty.").optional(),
   description: z.string().nullish(),
   startDate: dateInput("Start date").nullish(),
   endDate: dateInput("End date").nullish(),
@@ -139,6 +146,7 @@ export const UpdateTripBody = z.object({
   coverImage: z.object({ url: z.string().nullish(), public_id: z.string().nullish() }).nullish(),
   place: TripPlace.nullish(),
   theme: TripTheme.nullish(),
+  currency: TripCurrency.optional(),
 });
 export type UpdateTripBody = z.input<typeof UpdateTripBody>;
 
@@ -148,7 +156,20 @@ export const UpdateMemberRoleBody = z.object({
 });
 export type UpdateMemberRoleBody = z.input<typeof UpdateMemberRoleBody>;
 
-const budgetAmount = z.number({ error: "Budget amounts must be numbers." }).min(0, "Budget amounts can't be negative.");
+export const RemoveMemberBody = z.object({
+  acknowledgeOutstandingBalance: z.boolean().default(false),
+});
+
+export const DeleteTripBody = z.object({
+  name: z.string().trim().min(1, "Type the trip name to confirm deletion."),
+});
+
+const dateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use a calendar date (YYYY-MM-DD).");
+
+const budgetAmount = z.number({ error: "Budget amounts must be whole minor units." })
+  .int("Budget amounts must be whole minor units.")
+  .safe("Budget amounts must be safe integers.")
+  .min(0, "Budget amounts can't be negative.");
 
 /** `PATCH /trips/:tripId/budget`. `categories`, when sent, replaces the whole map. */
 export const UpdateBudgetBody = z.object({
@@ -250,6 +271,29 @@ export const tripRoutes = {
   }),
   /** Owner only. 404 when `userId` isn't a member. Returns the unpopulated trip. */
   setRole: route({ method: "PATCH", path: "/trips/:tripId/role", body: UpdateMemberRoleBody, response: ok(Trip) }),
+  removeMember: route({
+    method: "DELETE",
+    path: "/trips/:tripId/members/:userId",
+    body: RemoveMemberBody,
+    response: ok(z.object({ removed: z.literal(true) })),
+  }),
+  leave: route({
+    method: "POST",
+    path: "/trips/:tripId/leave",
+    response: ok(z.object({ left: z.literal(true) })),
+  }),
+  delete: route({
+    method: "DELETE",
+    path: "/trips/:tripId",
+    body: DeleteTripBody,
+    response: ok(z.object({ deleted: z.literal(true) })),
+  }),
+  outsideActivities: route({
+    method: "GET",
+    path: "/trips/:tripId/outside-activities",
+    query: z.object({ startDate: dateOnly, endDate: dateOnly }),
+    response: ok(z.object({ count: z.number().int().nonnegative() })),
+  }),
   /** Owner or editor. Returns the trip's budget. */
   setBudget: route({
     method: "PATCH",

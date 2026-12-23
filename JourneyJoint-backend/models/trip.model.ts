@@ -26,21 +26,43 @@ const memberSchema = new mongoose.Schema(
 
 const budgetCategoriesSchema = new mongoose.Schema(
   {
-    Food: { type: Number, default: 1000 },
-    Transport: { type: Number, default: 1000 },
-    Activities: { type: Number, default: 1000 },
-    Hotel: { type: Number, default: 1000 },
-    Shopping: { type: Number, default: 1000 },
-    Other: { type: Number, default: 1000 },
+    Food: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    Transport: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    Activities: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    Hotel: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    Shopping: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    Other: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
   },
   { _id: false },
 )
 
 const budgetSchema = new mongoose.Schema(
   {
-    total: { type: Number, default: 6000 },
-    currency: { type: String, default: "INR" },
+    total: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    currency: { type: String, enum: ["NPR", "INR", "USD"], default: "NPR" },
     categories: { type: budgetCategoriesSchema, default: () => ({}), required: true },
+  },
+  { _id: false },
+)
+
+const requestedContributionSchema = new mongoose.Schema(
+  {
+    user: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+    amount: { type: Number, required: true, min: 0, validate: Number.isSafeInteger },
+    contributed: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+  },
+  { _id: false },
+)
+
+const moneySettingsSchema = new mongoose.Schema(
+  {
+    method: { type: String, enum: ["pay_and_split", "group_fund"], default: "pay_and_split", required: true },
+    treasurer: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: undefined },
+    target: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    requestedContributions: { type: [requestedContributionSchema], default: [] },
+    totalContributed: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    fundSpent: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+    lockedAt: { type: Date, default: undefined },
   },
   { _id: false },
 )
@@ -72,6 +94,9 @@ const tripSchema = new mongoose.Schema(
 
     members: [memberSchema],
 
+    // Atomically reserves the per-trip highlight-photo limit without counting concurrent uploads.
+    memoryPhotoCount: { type: Number, default: 0, min: 0, validate: Number.isSafeInteger },
+
     startDate: {
       type: Date,
       required: true,
@@ -84,6 +109,7 @@ const tripSchema = new mongoose.Schema(
     
     // Always present: every field has a default, filled in on read for trips stored without one.
     budget: { type: budgetSchema, default: () => ({}), required: true },
+    money: { type: moneySettingsSchema, default: () => ({}), required: true },
     createdBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",

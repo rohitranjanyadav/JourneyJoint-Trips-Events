@@ -4,15 +4,12 @@
 // strip and the Wallet (ai-plan §4, Phase 13).
 //
 // Same rules as GET /expenses/debts/:tripId: an unsettled split is a debt from its user to the
-// expense's payer. Amounts are in the trip's budget currency, which is what every client shows —
-// an expense's own `currency` field defaults to USD and has never been set by a client (route.md
-// caution 3), so it can't be trusted.
+// expense's payer. Amounts use the trip's budget currency.
 
 import type { Types } from "mongoose";
 
+import type { TripCurrency } from "../contract/trips.ts";
 import Expense from "../models/expense.model.ts";
-
-const DUST = 0.005;
 
 /** A person on a debt, populated with what the money screens show. */
 export interface DebtPerson {
@@ -32,14 +29,14 @@ export interface UserDebt {
 
 export interface TripBalance {
   tripId: string;
-  currency: string;
+  currency: TripCurrency;
   youAreOwed: number;
   youOwe: number;
   debts: UserDebt[];
 }
 
 export interface CurrencyTotal {
-  currency: string;
+  currency: TripCurrency;
   youAreOwed: number;
   youOwe: number;
 }
@@ -48,6 +45,10 @@ export interface CurrencyTotal {
 export interface BalanceTrip {
   _id: Types.ObjectId;
   budget?: { currency?: string | null } | null;
+}
+
+export function normalizeTripCurrency(currency: string | null | undefined): TripCurrency {
+  return currency === "INR" || currency === "USD" ? currency : "NPR";
 }
 
 /**
@@ -82,7 +83,7 @@ export async function balancesFor(
     if (!entry) {
       entry = {
         tripId,
-        currency: tripById.get(tripId)?.budget?.currency ?? "INR",
+        currency: normalizeTripCurrency(tripById.get(tripId)?.budget?.currency),
         youAreOwed: 0,
         youOwe: 0,
         debts: [],
@@ -99,7 +100,7 @@ export async function balancesFor(
     const entry = entryFor(String(expense.trip));
 
     for (const split of expense.splitDetails ?? []) {
-      if (split.isSettled || !split.user?._id || split.share <= DUST) continue;
+      if (split.isSettled || !split.user?._id || split.share <= 0) continue;
       const debtorId = String(split.user._id);
       if (debtorId === payerId) continue;
 

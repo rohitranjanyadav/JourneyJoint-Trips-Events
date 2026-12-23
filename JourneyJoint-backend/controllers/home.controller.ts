@@ -5,7 +5,7 @@
 // fan-out of per-trip calls from the client (ai-plan §4, Phase 13).
 
 import { homeRoutes } from "../contract/home.ts";
-import { balancesFor } from "../lib/balances.ts";
+import { balancesFor, normalizeTripCurrency } from "../lib/balances.ts";
 import { getBalance } from "../lib/credits.ts";
 import { buildHome, type HomeData } from "../lib/home.ts";
 import { handle, success, wire } from "../lib/http.ts";
@@ -71,7 +71,7 @@ export const getWallet = handle(homeRoutes.wallet, async (input, req) => {
         status: ended ? ("past" as const) : started ? ("ongoing" as const) : ("upcoming" as const),
         role,
       },
-      currency: trip.budget?.currency ?? "INR",
+      currency: normalizeTripCurrency(trip.budget?.currency),
       youAreOwed: balance?.youAreOwed ?? 0,
       youOwe: balance?.youOwe ?? 0,
       debts: balance?.debts ?? [],

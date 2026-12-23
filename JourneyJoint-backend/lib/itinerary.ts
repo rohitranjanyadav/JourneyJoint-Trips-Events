@@ -33,6 +33,31 @@ export function normalizeDayKey(value: DateInput): Date {
 /** `YYYY-MM-DD` for the calendar day a stored or submitted date represents. */
 export const dayId = (value: DateInput): string => normalizeDayKey(value).toISOString().slice(0, 10);
 
+/** A calendar date key. Date-only strings stay exact instead of being interpreted in a timezone. */
+export function calendarDayId(value: DateInput): string {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const parsed = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
+      throw new HttpError(400, "Invalid date");
+    }
+    return value;
+  }
+  return dayId(value);
+}
+
+/** Rejects an activity date outside the trip's inclusive calendar-date range. */
+export function assertActivityDateWithinTrip(
+  date: DateInput,
+  startDate: DateInput,
+  endDate: DateInput,
+): string {
+  const dateId = calendarDayId(date);
+  if (dateId < calendarDayId(startDate) || dateId > calendarDayId(endDate)) {
+    throw new HttpError(400, "Activity date must be within the trip dates");
+  }
+  return dateId;
+}
+
 /** Every calendar day of a trip, inclusive, as `YYYY-MM-DD`. */
 export function tripDayIds(startDate: DateInput, endDate: DateInput): string[] {
   const start = normalizeDayKey(startDate).getTime();

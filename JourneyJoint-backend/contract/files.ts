@@ -58,9 +58,9 @@ export const FinalizeFileBody = z.object({
   deliveryType: FileDeliveryType.nullish(),
   format: z.string().nullish(),
   /** Usually the upload's `mimetype`. */
-  fileType: z.string().optional(),
+  fileType: z.string(),
   /** Bytes. */
-  size: z.number().nonnegative("size can't be negative.").optional(),
+  size: z.number().int().nonnegative("size can't be negative."),
   /** Idempotency key; a replay answers 200 with the record that exists. Anything but a string is ignored. */
   clientRef: z.string().optional().catch(undefined),
 });
@@ -118,5 +118,10 @@ export const fileRoutes = {
     method: "GET",
     path: "/files/:tripId",
     response: z.object({ success: z.literal(true), count: z.number().int(), data: z.array(TripFile) }),
+  }),
+  delete: route({
+    method: "DELETE",
+    path: "/files/:fileId",
+    response: ok(z.object({ deleted: z.literal(true) })),
   }),
 };

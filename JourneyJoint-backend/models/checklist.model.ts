@@ -18,6 +18,8 @@ const checklistItemSchema = new mongoose.Schema(
         ref: "User",
       },
     ],
+    isDone: { type: Boolean, default: false },
+    assignee: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
   },
   { _id: true },
 );

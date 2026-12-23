@@ -7,6 +7,7 @@
 import { z } from "zod";
 
 import { AiWeatherDay } from "../../contract/ai.ts";
+import { TripCurrency } from "../../contract/trips.ts";
 import Checklist from "../../models/checklist.model.ts";
 import Itinerary from "../../models/Itinerary.model.ts";
 import Trip from "../../models/trip.model.ts";
@@ -50,8 +51,8 @@ export const TripSnapshot = z.object({
   dayIds: z.array(z.string()),
   memberCount: z.number(),
   budget: z.object({
-    total: z.number(),
-    currency: z.string(),
+    total: z.number().int().safe().nonnegative(),
+    currency: TripCurrency,
     categories: z.record(z.string(), z.number().nullish()),
   }),
   place: PlaceSnapshot.nullable(),
@@ -105,7 +106,7 @@ export async function loadTripSnapshot(tripId: string): Promise<TripSnapshot> {
     memberCount: trip.members.length,
     budget: {
       total: trip.budget?.total ?? 0,
-      currency: trip.budget?.currency ?? "INR",
+      currency: trip.budget?.currency ?? "NPR",
       categories: trip.budget?.categories ?? {},
     },
     place: placeSnapshot(trip.place),
@@ -126,7 +127,7 @@ export function chatTripContext(trip: TripSnapshot) {
     description: trip.description,
     dates: `${trip.startDate} to ${trip.endDate} (${trip.dayIds.length} days)`,
     travellers: trip.memberCount,
-    budget: `${trip.budget.total} ${trip.budget.currency}`,
+    budget: `${(trip.budget.total / 100).toFixed(2)} ${trip.budget.currency}`,
     itinerary: trip.itinerary.map((day) => ({
       date: day.date,
       plans: day.activities.map((a) => [a.time, a.title, a.type && `(${a.type})`].filter(Boolean).join(" ")),

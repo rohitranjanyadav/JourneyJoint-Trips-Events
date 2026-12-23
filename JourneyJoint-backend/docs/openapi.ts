@@ -70,6 +70,27 @@ const tripIdParameter: Parameter = {
   schema: schemaRef("MongoId"),
 };
 
+const expenseIdParameter: Parameter = {
+  name: "expenseId",
+  in: "path",
+  required: true,
+  schema: schemaRef("MongoId"),
+};
+
+const paymentIdParameter: Parameter = {
+  name: "paymentId",
+  in: "path",
+  required: true,
+  schema: schemaRef("MongoId"),
+};
+
+const planItemIdParameter: Parameter = {
+  name: "itemId",
+  in: "path",
+  required: true,
+  schema: schemaRef("MongoId"),
+};
+
 const itineraryIdParameter: Parameter = {
   name: "itineraryId",
   in: "path",
@@ -226,6 +247,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
     { name: "Expenses", description: "Expenses, balances, debt settlement, and budget analytics." },
     { name: "Checklist", description: "Trip checklist categories, items, and per-user completion." },
     { name: "Files", description: "Cloudinary upload and trip file metadata." },
+    { name: "Memories", description: "Trip highlight photos and approved external album links." },
     { name: "Discussion", description: "Persisted trip discussion messages." },
     { name: "AI", description: "Claude-powered chat, packing lists, receipt scanning and trip plans, run as background jobs." },
     { name: "Credits", description: "AI credit balance and ledger." },
@@ -423,6 +445,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
               image: schemaRef("TripImage"),
               startDate: { type: "string", format: "date-time" },
               endDate: { type: "string", format: "date-time" },
+              currency: { type: "string", enum: ["NPR", "INR", "USD"], default: "NPR" },
             },
           },
           {
@@ -432,6 +455,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
             image: { url: "https://example.com/goa.jpg", public_id: "trips/goa" },
             startDate: "2026-10-02T00:00:00.000Z",
             endDate: "2026-10-05T00:00:00.000Z",
+            currency: "NPR",
           },
         ),
         responses: {
@@ -493,17 +517,19 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         tags: ["Trips"],
         operationId: "updateTrip",
         summary: "Update a trip",
-        description: "Requires owner or editor. The current controller expects `coverImage`, `startDate`, and `endDate` even for an otherwise partial edit, so send the complete edit form.",
+        description: "Requires owner or editor. Only the trip owner can change currency, and only before the first expense is recorded.",
         requestBody: jsonRequest(
           {
             type: "object",
             required: ["tripName", "startDate", "endDate", "coverImage"],
             properties: {
               tripName: { type: "string" },
+              location: { type: "string" },
               description: { type: "string" },
               startDate: { type: "string", format: "date-time" },
               endDate: { type: "string", format: "date-time" },
               coverImage: schemaRef("TripImage"),
+              currency: { type: "string", enum: ["NPR", "INR", "USD"] },
               members: {
                 type: "array",
                 description: "If supplied, each member uses `_id` for the user ID.",
@@ -533,6 +559,51 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
           ),
           ...roleErrors,
         },
+      },
+      delete: {
+        tags: ["Trips"],
+        operationId: "deleteTrip",
+        summary: "Delete a trip and its data",
+        description: "Owner only. The request must contain the exact trip name. Cloudinary assets are removed before database records.",
+        requestBody: jsonRequest({ type: "object", required: ["name"], properties: { name: { type: "string" } } }, { name: "Pal" }),
+        responses: { 200: jsonResponse("Trip deleted.", successEnvelope({ type: "object", properties: { deleted: { type: "boolean", const: true } } })), ...roleErrors },
+      },
+    },
+    "/trips/{tripId}/members/{userId}": {
+      delete: {
+        tags: ["Trips"],
+        operationId: "removeTripMember",
+        summary: "Remove a member from a trip",
+        description: "Owner only. Past expenses remain. If the member has unsettled balances, the first request returns 409 and requires explicit confirmation.",
+        parameters: [tripIdParameter, { name: "userId", in: "path", required: true, schema: schemaRef("MongoId") }],
+        requestBody: jsonRequest({ type: "object", properties: { acknowledgeOutstandingBalance: { type: "boolean", default: false } } }, { acknowledgeOutstandingBalance: false }),
+        responses: {
+          200: jsonResponse("Member removed.", successEnvelope({ type: "object", properties: { removed: { type: "boolean", const: true } } })),
+          ...roleErrors,
+        },
+      },
+    },
+    "/trips/{tripId}/leave": {
+      post: {
+        tags: ["Trips"],
+        operationId: "leaveTrip",
+        summary: "Leave a trip",
+        description: "Any member except the owner. The owner's trip must be deleted instead.",
+        parameters: [tripIdParameter],
+        responses: { 200: jsonResponse("Trip left.", successEnvelope({ type: "object", properties: { left: { type: "boolean", const: true } } })), ...standardErrors },
+      },
+    },
+    "/trips/{tripId}/outside-activities": {
+      get: {
+        tags: ["Trips"],
+        operationId: "countOutsideActivities",
+        summary: "Count activities outside proposed trip dates",
+        parameters: [
+          tripIdParameter,
+          { name: "startDate", in: "query", required: true, schema: { type: "string", format: "date" } },
+          { name: "endDate", in: "query", required: true, schema: { type: "string", format: "date" } },
+        ],
+        responses: { 200: jsonResponse("Activities outside the proposed date range.", successEnvelope({ type: "object", properties: { count: { type: "integer", minimum: 0 } } })), ...standardErrors },
       },
     },
     "/trips/{tripId}/role": {
@@ -571,19 +642,19 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
             type: "object",
             required: ["total", "categories"],
             properties: {
-              total: { type: "number", minimum: 0 },
+              total: { type: "integer", minimum: 0, description: "Minor units." },
               categories: schemaRef("BudgetCategories"),
             },
           },
           {
-            total: 60000,
+            total: 6000000,
             categories: {
-              Food: 10000,
-              Transport: 10000,
-              Activities: 10000,
-              Hotel: 20000,
-              Shopping: 5000,
-              Other: 5000,
+              Food: 1000000,
+              Transport: 1000000,
+              Activities: 1000000,
+              Hotel: 2000000,
+              Shopping: 500000,
+              Other: 500000,
             },
           },
         ),
@@ -670,6 +741,43 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         },
       },
     },
+    "/itinerary/activity/{itineraryId}/{activityId}": {
+      put: {
+        tags: ["Itinerary"],
+        operationId: "updateActivity",
+        summary: "Update or move an activity",
+        description:
+          "Requires an owner or editor. The activity must belong to the trip owning the itinerary day. The new date must be within the trip's inclusive calendar dates; date-only values are compared as written without timezone conversion. Only the documented fields are accepted.",
+        parameters: [itineraryIdParameter, activityIdParameter],
+        requestBody: jsonRequest(
+          {
+            type: "object",
+            additionalProperties: false,
+            required: ["title", "date", "isDone"],
+            properties: {
+              title: { type: "string", minLength: 1 },
+              date: { type: "string", format: "date" },
+              time: { type: ["string", "null"] },
+              place: { anyOf: [schemaRef("ActivityPlace"), { type: "null" }] },
+              notes: { type: ["string", "null"] },
+              isDone: { type: "boolean" },
+            },
+          },
+          {
+            title: "Meet at the trailhead",
+            date: "2026-10-03",
+            time: "07:30",
+            place: { name: "Old Goa" },
+            notes: "Bring water.",
+            isDone: false,
+          },
+        ),
+        responses: {
+          200: jsonResponse("Updated itinerary day.", successEnvelope(schemaRef("Itinerary"))),
+          ...roleErrors,
+        },
+      },
+    },
     "/itinerary/activity/status": {
       post: {
         tags: ["Itinerary"],
@@ -680,7 +788,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         requestBody: jsonRequest(
           {
             type: "object",
-            required: ["itineraryId", "activityId", "isDone", "tripId"],
+            required: ["itineraryId", "activityId", "isDone"],
             properties: {
               itineraryId: schemaRef("MongoId"),
               activityId: schemaRef("MongoId"),
@@ -747,7 +855,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         operationId: "addExpense",
         summary: "Add an expense",
         description:
-          "Requires owner or editor. The trip comes from the URL; a `selectedTripId` in the body is ignored. The payer is automatically included in participants. Emits `expense_added`.",
+          "Requires owner or editor. The trip comes from the URL; a `selectedTripId` in the body is ignored. Shares may include a payer or exclude them. Every share is an integer minor-unit amount and must sum exactly to the expense total. Emits `expense_added`.",
         parameters: [tripIdParameter],
         requestBody: jsonRequest(
           {
@@ -757,18 +865,28 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
               selectedTripId: { ...schemaRef("MongoId"), deprecated: true, description: "Ignored. The URL `tripId` is authoritative." },
               title: { type: "string" },
               description: { type: "string" },
-              amount: { type: "number", exclusiveMinimum: 0 },
+              amount: { type: "integer", minimum: 1, description: "Minor units: paisa for NPR/INR, cents for USD." },
               category: schemaRef("ExpenseCategory"),
-              splitType: { type: "string", enum: ["equally", "selected", "none"] },
+              splitType: { type: "string", enum: ["equally", "selected", "exact", "none"] },
               participants: { type: "array", items: schemaRef("MongoId"), default: [] },
+              shares: {
+                type: "array",
+                items: {
+                  type: "object",
+                  required: ["userId", "amount"],
+                  properties: { userId: schemaRef("MongoId"), amount: { type: "integer", minimum: 0 } },
+                },
+              },
+              expenseDate: { type: "string", format: "date", example: "2026-12-24" },
               paidBy: { ...schemaRef("MongoId"), description: "Defaults to the current user." },
+              planItemId: { ...schemaRef("MongoId"), description: "Optional expected-expense item; each item can be linked to one actual expense." },
               ...clientRefProperty,
             },
           },
           {
             title: "Dinner",
             description: "First-night group dinner",
-            amount: 4200,
+            amount: 420000,
             category: "Food",
             splitType: "equally",
             participants: ["64b64c7f0f1e2d3c4b5a6979"],
@@ -778,6 +896,267 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         responses: {
           200: jsonResponse("The expense already existed for this `clientRef`.", successEnvelope(schemaRef("Expense"))),
           201: jsonResponse("Expense added.", successEnvelope(schemaRef("Expense"))),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}": {
+      get: {
+        tags: ["Expenses"],
+        operationId: "listTripExpenses",
+        summary: "List all expenses newest first",
+        parameters: [tripIdParameter],
+        responses: {
+          200: jsonResponse("Trip expenses.", successEnvelope({ type: "array", items: schemaRef("Expense") })),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/plan/summary": {
+      get: {
+        tags: ["Expenses"],
+        operationId: "getExpectedExpensePlan",
+        summary: "Get planned expenses and actuals",
+        description: "Trip members can view server-calculated expected totals, equal participant estimates, and actual expense totals by category.",
+        parameters: [tripIdParameter],
+        responses: {
+          200: jsonResponse("Expected-expense plan summary.", successEnvelope(schemaRef("PlanSummary"))),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/plan": {
+      post: {
+        tags: ["Expenses"],
+        operationId: "createExpectedExpense",
+        summary: "Add an expected expense",
+        description: "Owner or editor. Quantity × unit price is calculated in integer minor units on the server. Shares are split evenly, with remainder units allocated one at a time.",
+        parameters: [tripIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["title", "category", "quantity", "unitPrice", "sharedBy"],
+          properties: {
+            title: { type: "string", minLength: 1, maxLength: 120 },
+            category: schemaRef("ExpenseCategory"),
+            quantity: { type: "integer", minimum: 1 },
+            unitPrice: { type: "integer", minimum: 1, description: "Minor units." },
+            sharedBy: { type: "array", minItems: 1, uniqueItems: true, items: schemaRef("MongoId") },
+          },
+        }),
+        responses: {
+          201: jsonResponse("Expected expense created.", successEnvelope(schemaRef("PlanItem"))),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/plan/{itemId}": {
+      patch: {
+        tags: ["Expenses"],
+        operationId: "updateExpectedExpense",
+        summary: "Update an expected expense",
+        parameters: [tripIdParameter, planItemIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["title", "category", "quantity", "unitPrice", "sharedBy"],
+          properties: {
+            title: { type: "string", minLength: 1, maxLength: 120 },
+            category: schemaRef("ExpenseCategory"),
+            quantity: { type: "integer", minimum: 1 },
+            unitPrice: { type: "integer", minimum: 1, description: "Minor units." },
+            sharedBy: { type: "array", minItems: 1, uniqueItems: true, items: schemaRef("MongoId") },
+          },
+        }),
+        responses: {
+          200: jsonResponse("Expected expense updated.", successEnvelope(schemaRef("PlanItem"))),
+          ...roleErrors,
+        },
+      },
+      delete: {
+        tags: ["Expenses"],
+        operationId: "deleteExpectedExpense",
+        summary: "Delete an expected expense",
+        description: "Owner or editor. An item linked to an actual expense cannot be deleted.",
+        parameters: [tripIdParameter, planItemIdParameter],
+        responses: {
+          200: jsonResponse("Expected expense deleted.", {
+            type: "object",
+            required: ["success", "message"],
+            properties: { success: { type: "boolean", const: true }, message: { type: "string" } },
+          }),
+          ...roleErrors,
+          409: jsonResponse("A linked actual expense must be removed before its plan item can be deleted.", schemaRef("Error")),
+        },
+      },
+    },
+    "/expenses/{tripId}/plan/use-as-budget": {
+      post: {
+        tags: ["Expenses"],
+        operationId: "useExpectedExpensesAsBudget",
+        summary: "Set budget from expected expenses",
+        description: "Owner or editor. The server sums expected totals and category limits. The client must first obtain confirmation from the user.",
+        parameters: [tripIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["confirmed"],
+          properties: { confirmed: { type: "boolean", const: true } },
+        }),
+        responses: {
+          200: jsonResponse("Budget updated from expected expenses.", successEnvelope(schemaRef("Budget"), { message: { type: "string" } })),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/money-settings": {
+      patch: {
+        tags: ["Expenses"],
+        operationId: "updateTripMoneySettings",
+        summary: "Choose the trip payment method",
+        description: "Owner only. Settings are locked after any expense, recorded payment, or fund contribution. Group-fund requests must cover each current trip member and sum exactly to the target.",
+        parameters: [tripIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["method", "target"],
+          properties: {
+            method: { type: "string", enum: ["pay_and_split", "group_fund"] },
+            treasurerId: { anyOf: [schemaRef("MongoId"), { type: "null" }] },
+            target: { type: "integer", minimum: 0, description: "Minor units." },
+            requestedContributions: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["userId", "amount"],
+                properties: {
+                  userId: schemaRef("MongoId"),
+                  amount: { type: "integer", minimum: 0, description: "Minor units; all requested amounts must total the fund target." },
+                },
+              },
+            },
+          },
+        }),
+        responses: {
+          200: jsonResponse("Trip money settings updated.", successEnvelope(schemaRef("TripMoneySummary"))),
+          ...roleErrors,
+          409: jsonResponse("Settings are locked after money is recorded.", schemaRef("Error")),
+        },
+      },
+    },
+    "/expenses/{tripId}/group-fund": {
+      get: {
+        tags: ["Expenses"],
+        operationId: "getGroupFundSummary",
+        summary: "Get group-fund contributions and balance",
+        description: "Trip members can see the target, requested and recorded member contributions, fund expenses, and remaining fund.",
+        parameters: [tripIdParameter],
+        responses: {
+          200: jsonResponse("Group-fund summary.", successEnvelope(schemaRef("TripMoneySummary"))),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/contributions": {
+      post: {
+        tags: ["Expenses"],
+        operationId: "addFundContribution",
+        summary: "Record an external group-fund contribution",
+        description: "Trip member contribution to the treasurer; the treasurer's own contribution is recorded directly. Jhola records the payment but does not move money. The member, treasurer, or owner/editor may record it. Amount is bounded by the member's outstanding request.",
+        parameters: [tripIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["memberId", "amount"],
+          properties: {
+            memberId: schemaRef("MongoId"),
+            amount: { type: "integer", minimum: 1, description: "Minor units." },
+            clientRef: { type: "string", maxLength: 200, description: "Idempotency key for safe retries." },
+          },
+        }),
+        responses: {
+          201: jsonResponse("External contribution recorded.", successEnvelope(schemaRef("FundContribution"))),
+          ...roleErrors,
+          409: jsonResponse("The request amount changed or this trip is not using a group fund.", schemaRef("Error")),
+        },
+      },
+    },
+    "/expenses/{tripId}/{expenseId}": {
+      patch: {
+        tags: ["Expenses"],
+        operationId: "updateExpense",
+        summary: "Update an expense and its split",
+        description: "Owner or editor. Payments already recorded remain as ledger entries and balances are recalculated.",
+        parameters: [tripIdParameter, expenseIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["title", "amount", "category", "splitType"],
+          properties: {
+            title: { type: "string" },
+            amount: { type: "integer", minimum: 1 },
+            category: schemaRef("ExpenseCategory"),
+            fundAmount: { type: "integer", minimum: 0, description: "Minor units paid from the group fund." },
+            extraPayer: schemaRef("MongoId"),
+            splitType: { type: "string", enum: ["equally", "selected", "exact", "none"] },
+            participants: { type: "array", items: schemaRef("MongoId") },
+            shares: { type: "array", items: { type: "object", required: ["userId", "amount"], properties: { userId: schemaRef("MongoId"), amount: { type: "integer", minimum: 0 } } } },
+            paidBy: schemaRef("MongoId"),
+            expenseDate: { type: "string", format: "date" },
+          },
+        }),
+        responses: {
+          200: jsonResponse("Expense updated.", successEnvelope(schemaRef("Expense"))),
+          ...roleErrors,
+        },
+      },
+      delete: {
+        tags: ["Expenses"],
+        operationId: "deleteExpense",
+        summary: "Delete an expense",
+        description: "Owner or editor. Historical recorded-payment entries are retained.",
+        parameters: [tripIdParameter, expenseIdParameter],
+        responses: {
+          200: jsonResponse("Expense deleted.", { type: "object", required: ["success", "message"], properties: { success: { type: "boolean", const: true }, message: { type: "string" } } }),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/payments": {
+      get: {
+        tags: ["Expenses"],
+        operationId: "listRecordedPayments",
+        summary: "List recorded payments",
+        parameters: [tripIdParameter],
+        responses: {
+          200: jsonResponse("Trip payments.", successEnvelope({ type: "array", items: schemaRef("RecordedPayment") })),
+          ...roleErrors,
+        },
+      },
+      post: {
+        tags: ["Expenses"],
+        operationId: "recordPayment",
+        summary: "Record a payment without moving money",
+        description: "Owner or editor. Amount is integer minor units and cannot exceed the current amount owed between the selected members.",
+        parameters: [tripIdParameter],
+        requestBody: jsonRequest({
+          type: "object",
+          required: ["from", "to", "amount", "date"],
+          properties: {
+            from: schemaRef("MongoId"),
+            to: schemaRef("MongoId"),
+            amount: { type: "integer", minimum: 1 },
+            date: { type: "string", format: "date" },
+          },
+        }),
+        responses: {
+          201: jsonResponse("Payment recorded.", successEnvelope(schemaRef("RecordedPayment"))),
+          ...roleErrors,
+        },
+      },
+    },
+    "/expenses/{tripId}/payments/{paymentId}": {
+      delete: {
+        tags: ["Expenses"],
+        operationId: "undoPayment",
+        summary: "Undo a recorded payment",
+        parameters: [tripIdParameter, paymentIdParameter],
+        responses: {
+          200: jsonResponse("Payment record undone.", { type: "object", required: ["success", "message"], properties: { success: { type: "boolean", const: true }, message: { type: "string" } } }),
           ...roleErrors,
         },
       },
@@ -875,9 +1254,10 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
                 minItems: 1,
                 items: { type: "string", minLength: 1 },
               },
+              assignedTo: { oneOf: [schemaRef("MongoId"), { type: "null" }] },
             },
           },
-          { categoryName: "Essentials", itemNames: ["Passport", "Sunscreen", "Power bank"] },
+          { categoryName: "Packing", itemNames: ["Passport", "Sunscreen", "Power bank"], assignedTo: null },
         ),
         responses: {
           200: jsonResponse("Updated checklist.", successEnvelope(schemaRef("Checklist"))),
@@ -890,8 +1270,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         tags: ["Checklist"],
         operationId: "getTripChecklist",
         summary: "Get a trip checklist",
-        description: "This route is currently public in the backend. An absent checklist returns the trip ID and an empty categories array.",
-        security: [],
+        description: "Trip members only. An absent checklist returns the trip ID and an empty categories array.",
         parameters: [tripIdParameter],
         responses: {
           200: jsonResponse("Trip checklist.", successEnvelope(schemaRef("Checklist"))),
@@ -904,7 +1283,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         tags: ["Checklist"],
         operationId: "toggleChecklistItem",
         summary: "Set current user's completion on an item",
-        description: "Adds or removes the current user from `completedBy`. Emits `task_toggled`.",
+        description: "Owner or editor only. Sets the item's shared done state and emits `task_toggled`.",
         parameters: [
           tripIdParameter,
           { name: "categoryId", in: "path", required: true, schema: schemaRef("MongoId") },
@@ -922,6 +1301,34 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
           200: jsonResponse("Updated checklist item.", successEnvelope(schemaRef("ChecklistItem"))),
           ...standardErrors,
         },
+      },
+    },
+    "/checklist/{tripId}/items/{itemId}": {
+      parameters: [
+        tripIdParameter,
+        { name: "itemId", in: "path", required: true, schema: schemaRef("MongoId") },
+      ],
+      patch: {
+        tags: ["Checklist"],
+        operationId: "updateChecklistItem",
+        summary: "Edit, reassign, or move a checklist item",
+        description: "Owner or editor only. The assignee must be a trip member.",
+        requestBody: jsonRequest({
+          type: "object",
+          properties: {
+            title: { type: "string" },
+            categoryName: { type: "string" },
+            assignedTo: { oneOf: [schemaRef("MongoId"), { type: "null" }] },
+          },
+        }, { title: "Power bank", categoryName: "Packing", assignedTo: null }),
+        responses: { 200: jsonResponse("Updated checklist.", successEnvelope(schemaRef("Checklist"))), ...roleErrors },
+      },
+      delete: {
+        tags: ["Checklist"],
+        operationId: "deleteChecklistItem",
+        summary: "Delete a checklist item",
+        description: "Owner or editor only.",
+        responses: { 200: jsonResponse("Updated checklist.", successEnvelope(schemaRef("Checklist"))), ...roleErrors },
       },
     },
     "/files/upload-raw": {
@@ -968,7 +1375,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         requestBody: jsonRequest(
           {
             type: "object",
-            required: ["tripId", "name", "url", "public_id"],
+            required: ["tripId", "name", "public_id", "fileType", "size"],
             properties: {
               tripId: schemaRef("MongoId"),
               name: { type: "string", description: "Include a file extension." },
@@ -980,7 +1387,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
               deliveryType: { type: "string", enum: ["upload", "authenticated", "private"] },
               format: { type: "string", example: "pdf" },
               fileType: { type: "string", example: "application/pdf" },
-              size: { type: "integer", minimum: 0, description: "Bytes." },
+              size: { type: "integer", minimum: 0, maximum: 10485760, description: "Verified Cloudinary bytes." },
               ...clientRefProperty,
             },
           },
@@ -1049,6 +1456,93 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
               { count: { type: "integer", minimum: 0 } },
             ),
           ),
+          ...standardErrors,
+        },
+      },
+    },
+    "/files/{fileId}": {
+      delete: {
+        tags: ["Files"],
+        operationId: "deleteTripFile",
+        summary: "Delete a trip file",
+        description: "The uploader or trip owner may delete the record and its Cloudinary asset. The caller must be a member of the file's trip.",
+        parameters: [{ name: "fileId", in: "path", required: true, schema: schemaRef("MongoId") }],
+        responses: {
+          200: jsonResponse("File and Cloudinary asset deleted.", successEnvelope({
+            type: "object",
+            properties: { deleted: { type: "boolean", const: true } },
+          })),
+          ...standardErrors,
+        },
+      },
+    },
+    "/memories/{tripId}": {
+      get: {
+        tags: ["Memories"],
+        operationId: "listTripMemories",
+        summary: "List trip highlight photos and album links",
+        description: "Trip members only. Photo originals are retained; thumbnail URLs use Cloudinary automatic format and quality optimization.",
+        parameters: [tripIdParameter],
+        responses: {
+          200: jsonResponse("Trip memories.", successEnvelope({
+            type: "object",
+            required: ["photos", "albumLinks", "photoCount"],
+            properties: {
+              photos: { type: "array", items: schemaRef("HighlightPhoto") },
+              albumLinks: { type: "array", items: schemaRef("AlbumLink") },
+              photoCount: { type: "integer", minimum: 0 },
+            },
+          })),
+          ...standardErrors,
+        },
+      },
+    },
+    "/memories/{tripId}/photos": {
+      post: {
+        tags: ["Memories"],
+        operationId: "uploadTripHighlightPhoto",
+        summary: "Upload a trip highlight photo",
+        description: "Trip members only. Accepts image files up to 10 MB, rejects videos, and allows at most 20 highlight photos per trip.",
+        parameters: [tripIdParameter],
+        requestBody: {
+          required: true,
+          content: {
+            "multipart/form-data": {
+              schema: {
+                type: "object",
+                required: ["file"],
+                properties: { file: { type: "string", format: "binary" } },
+              },
+            },
+          },
+        },
+        responses: {
+          201: jsonResponse("Highlight photo uploaded.", successEnvelope(schemaRef("HighlightPhoto"))),
+          409: { description: "The trip already has 20 highlight photos." },
+          ...standardErrors,
+        },
+      },
+    },
+    "/memories/{tripId}/album-links": {
+      post: {
+        tags: ["Memories"],
+        operationId: "addTripAlbumLink",
+        summary: "Add an external album link",
+        description: "Trip members only. Accepts HTTPS links only from drive.google.com, photos.google.com, or photos.app.goo.gl.",
+        parameters: [tripIdParameter],
+        requestBody: jsonRequest(
+          {
+            type: "object",
+            required: ["title", "url"],
+            properties: {
+              title: { type: "string", minLength: 1, maxLength: 100 },
+              url: { type: "string", format: "uri", maxLength: 2048 },
+            },
+          },
+          { title: "Shared Google Photos album", url: "https://photos.google.com/share/example" },
+        ),
+        responses: {
+          201: jsonResponse("Album link added.", successEnvelope(schemaRef("AlbumLink"))),
           ...standardErrors,
         },
       },
@@ -1801,7 +2295,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
           startDate: { type: "string", format: "date-time" },
           endDate: { type: "string", format: "date-time" },
           memberCount: { type: "integer" },
-          currency: { type: "string" },
+          currency: { type: "string", enum: ["NPR", "INR", "USD"] },
           status: { type: "string", enum: ["upcoming", "ongoing"] },
           daysUntil: { type: "integer", minimum: 0 },
           totalDays: { type: "integer" },
@@ -1850,14 +2344,14 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
           balances: {
             type: "object",
             properties: {
-              currency: { type: "string" },
-              youAreOwed: { type: "number" },
-              youOwe: { type: "number" },
+              currency: { type: "string", enum: ["NPR", "INR", "USD"] },
+              youAreOwed: { type: "integer", minimum: 0, description: "Minor units." },
+              youOwe: { type: "integer", minimum: 0, description: "Minor units." },
               owedBy: { type: "array", items: { type: "string" }, description: "First names, most owed first." },
               oweTo: { type: "array", items: { type: "string" } },
               otherCurrencies: {
                 type: "array",
-                items: { type: "object", properties: { currency: { type: "string" }, youAreOwed: { type: "number" }, youOwe: { type: "number" } } },
+                items: { type: "object", properties: { currency: { type: "string", enum: ["NPR", "INR", "USD"] }, youAreOwed: { type: "integer" }, youOwe: { type: "integer" } } },
               },
             },
           },
@@ -1891,7 +2385,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         properties: {
           direction: { type: "string", enum: ["owed", "owe"] },
           counterpart: schemaRef("UserSummary"),
-          amount: { type: "number" },
+          amount: { type: "integer", description: "Minor units." },
           title: { type: "string" },
           expenseId: schemaRef("MongoId"),
         },
@@ -1901,7 +2395,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         properties: {
           totals: {
             type: "array",
-            items: { type: "object", properties: { currency: { type: "string" }, youAreOwed: { type: "number" }, youOwe: { type: "number" } } },
+            items: { type: "object", properties: { currency: { type: "string", enum: ["NPR", "INR", "USD"] }, youAreOwed: { type: "integer" }, youOwe: { type: "integer" } } },
           },
           trips: {
             type: "array",
@@ -1922,16 +2416,16 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
                     role: schemaRef("TripRole"),
                   },
                 },
-                currency: { type: "string" },
-                youAreOwed: { type: "number" },
-                youOwe: { type: "number" },
+                currency: { type: "string", enum: ["NPR", "INR", "USD"] },
+                youAreOwed: { type: "integer", description: "Minor units." },
+                youOwe: { type: "integer", description: "Minor units." },
                 debts: { type: "array", items: schemaRef("WalletDebt") },
                 budget: {
                   type: "object",
                   properties: {
-                    total: { type: "number" },
-                    spent: { type: "number" },
-                    remaining: { type: "number" },
+                    total: { type: "integer", description: "Minor units." },
+                    spent: { type: "integer", description: "Minor units." },
+                    remaining: { type: "integer", description: "Minor units." },
                     utilization: { type: "number" },
                   },
                 },
@@ -2253,7 +2747,25 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
             },
           },
           weather: { type: "array", items: { type: "object", additionalProperties: true } },
-          budgetEstimate: { type: ["object", "null"], additionalProperties: true },
+          budgetEstimate: {
+            oneOf: [
+              {
+                type: "object",
+                required: ["currency", "partySize", "perPerson", "total", "byCategory", "tripBudgetTotal", "overBudget", "note"],
+                properties: {
+                  currency: { type: "string", enum: ["NPR", "INR", "USD"] },
+                  partySize: { type: "integer", minimum: 1 },
+                  perPerson: { type: "integer", minimum: 0, description: "Minor units." },
+                  total: { type: "integer", minimum: 0, description: "Minor units." },
+                  byCategory: schemaRef("BudgetCategories"),
+                  tripBudgetTotal: { type: "integer", minimum: 0, description: "Minor units." },
+                  overBudget: { type: "boolean" },
+                  note: { type: "string" },
+                },
+              },
+              { type: "null" },
+            ],
+          },
           status: { type: "string", enum: ["pending", "partially_accepted", "accepted", "rejected"] },
           acceptedActivityIds: { type: "array", items: schemaRef("MongoId") },
           createdAt: { type: "string", format: "date-time" },
@@ -2459,20 +2971,20 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         type: "object",
         required: ["Food", "Transport", "Activities", "Hotel", "Shopping", "Other"],
         properties: {
-          Food: { type: "number", minimum: 0 },
-          Transport: { type: "number", minimum: 0 },
-          Activities: { type: "number", minimum: 0 },
-          Hotel: { type: "number", minimum: 0 },
-          Shopping: { type: "number", minimum: 0 },
-          Other: { type: "number", minimum: 0 },
+          Food: { type: "integer", minimum: 0 },
+          Transport: { type: "integer", minimum: 0 },
+          Activities: { type: "integer", minimum: 0 },
+          Hotel: { type: "integer", minimum: 0 },
+          Shopping: { type: "integer", minimum: 0 },
+          Other: { type: "integer", minimum: 0 },
         },
       },
       Budget: {
         type: "object",
         required: ["total", "currency", "categories"],
         properties: {
-          total: { type: "number", minimum: 0, default: 6000 },
-          currency: { type: "string", default: "INR" },
+          total: { type: "integer", minimum: 0, default: 600000, description: "Minor units." },
+          currency: { type: "string", enum: ["NPR", "INR", "USD"], default: "NPR" },
           categories: schemaRef("BudgetCategories"),
         },
       },
@@ -2490,6 +3002,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
           startDate: { type: "string", format: "date-time" },
           endDate: { type: "string", format: "date-time" },
           budget: schemaRef("Budget"),
+          hasExpenses: { type: "boolean" },
           createdBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
           place: schemaRef("TripPlace"),
           theme: schemaRef("TripTheme"),
@@ -2555,32 +3068,136 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         required: ["user", "share", "isSettled"],
         properties: {
           user: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
-          share: { type: "number" },
+          share: { type: "integer", minimum: 0, description: "Minor units." },
           isSettled: { type: "boolean", default: false },
         },
       },
       Expense: {
         type: "object",
-        required: ["_id", "trip", "title", "amount", "currency", "category", "paidBy", "recordedBy", "splitType", "participants", "splitDetails", "expenseDate"],
+        required: ["_id", "trip", "title", "amount", "currency", "category", "paidBy", "recordedBy", "splitType", "participants", "splitDetails", "payerShare", "expenseDate"],
         properties: {
           _id: schemaRef("MongoId"),
           trip: schemaRef("MongoId"),
+          planItemId: { anyOf: [schemaRef("MongoId"), { type: "null" }], description: "Expected-expense item linked to this actual expense." },
+          fundAmount: { type: "integer", minimum: 0, description: "Minor units paid from the group fund." },
+          extraPayer: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
           title: { type: "string" },
           description: { type: "string" },
-          amount: { type: "number" },
-          currency: { type: "string", default: "USD" },
+          amount: { type: "integer", minimum: 1, description: "Minor units." },
+          currency: { type: "string", enum: ["NPR", "INR", "USD"], default: "NPR" },
           category: schemaRef("ExpenseCategory"),
           paidBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
           recordedBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
-          splitType: { type: "string", enum: ["equally", "selected", "none"] },
+          splitType: { type: "string", enum: ["equally", "selected", "exact", "none"] },
           participants: {
             type: "array",
             items: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
           },
           splitDetails: { type: "array", items: schemaRef("SplitDetail") },
+          payerShare: { type: "integer", minimum: 0, description: "Minor units; payerShare plus splitDetails shares equals amount." },
           expenseDate: { type: "string", format: "date-time" },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      PlanItem: {
+        type: "object",
+        required: ["_id", "trip", "title", "category", "quantity", "unitPrice", "sharedBy", "createdBy", "estimatedTotal", "shares", "linkedExpenseId", "createdAt", "updatedAt"],
+        properties: {
+          _id: schemaRef("MongoId"),
+          trip: schemaRef("MongoId"),
+          title: { type: "string" },
+          category: schemaRef("ExpenseCategory"),
+          quantity: { type: "integer", minimum: 1 },
+          unitPrice: { type: "integer", minimum: 1, description: "Minor units." },
+          sharedBy: { type: "array", items: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] } },
+          createdBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          estimatedTotal: { type: "integer", minimum: 1, description: "Quantity × unitPrice, in minor units." },
+          shares: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["user", "amount"],
+              properties: {
+                user: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+                amount: { type: "integer", minimum: 0, description: "Estimated minor-unit share." },
+              },
+            },
+          },
+          linkedExpenseId: { anyOf: [schemaRef("MongoId"), { type: "null" }] },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      PlanSummary: {
+        type: "object",
+        required: ["items", "estimatedTotal", "personEstimates", "categories"],
+        properties: {
+          items: { type: "array", items: schemaRef("PlanItem") },
+          estimatedTotal: { type: "integer", minimum: 0, description: "Minor units, calculated by the server." },
+          personEstimates: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["user", "amount"],
+              properties: {
+                user: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+                amount: { type: "integer", minimum: 0, description: "Minor units." },
+              },
+            },
+          },
+          categories: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["category", "estimated", "actual"],
+              properties: {
+                category: schemaRef("ExpenseCategory"),
+                estimated: { type: "integer", minimum: 0, description: "Minor units." },
+                actual: { type: "integer", minimum: 0, description: "Minor units." },
+              },
+            },
+          },
+        },
+      },
+      FundContribution: {
+        type: "object",
+        required: ["_id", "trip", "member", "amount", "recordedBy", "createdAt", "updatedAt"],
+        properties: {
+          _id: schemaRef("MongoId"),
+          trip: schemaRef("MongoId"),
+          member: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          amount: { type: "integer", minimum: 1, description: "Minor units paid externally to the treasurer." },
+          recordedBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          clientRef: { type: "string" },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      TripMoneySummary: {
+        type: "object",
+        required: ["method", "treasurer", "target", "requestedContributions", "totalContributed", "fundSpent", "fundLeft", "contributions", "locked"],
+        properties: {
+          method: { type: "string", enum: ["pay_and_split", "group_fund"] },
+          treasurer: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary"), { type: "null" }] },
+          target: { type: "integer", minimum: 0, description: "Minor units." },
+          requestedContributions: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["user", "amount", "contributed"],
+              properties: {
+                user: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+                amount: { type: "integer", minimum: 0, description: "Requested minor units." },
+                contributed: { type: "integer", minimum: 0, description: "Recorded contribution minor units." },
+              },
+            },
+          },
+          totalContributed: { type: "integer", minimum: 0, description: "Minor units." },
+          fundSpent: { type: "integer", minimum: 0, description: "Minor units." },
+          fundLeft: { type: "integer", minimum: 0, description: "Minor units: recorded contributions less group-fund expense portions." },
+          contributions: { type: "array", items: schemaRef("FundContribution") },
+          locked: { type: "boolean" },
         },
       },
       Debt: {
@@ -2589,7 +3206,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
         properties: {
           from: schemaRef("UserSummary"),
           to: schemaRef("UserSummary"),
-          amount: { type: "number" },
+          amount: { type: "integer", minimum: 0, description: "Minor units." },
           title: { type: "string" },
           recordedBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
           expenseId: schemaRef("MongoId"),
@@ -2597,10 +3214,10 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
       },
       DebtSummary: {
         type: "object",
-        required: ["totalDebt", "yourBalance", "debts", "travelerBalances"],
+        required: ["totalDebt", "yourBalance", "debts", "travelerBalances", "transfers"],
         properties: {
-          totalDebt: { type: "number" },
-          yourBalance: { type: "number", description: "Positive means the current user is owed money; negative means they owe money." },
+          totalDebt: { type: "integer", minimum: 0, description: "Minor units." },
+          yourBalance: { type: "integer", description: "Minor units. Positive means the current user is owed money; negative means they owe money." },
           debts: { type: "array", items: schemaRef("Debt") },
           travelerBalances: {
             type: "array",
@@ -2609,19 +3226,46 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
               required: ["user", "balance"],
               properties: {
                 user: schemaRef("UserSummary"),
-                balance: { type: "number" },
+                balance: { type: "integer", description: "Minor units." },
               },
             },
           },
+          transfers: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["from", "to", "amount"],
+              properties: {
+                from: schemaRef("UserSummary"),
+                to: schemaRef("UserSummary"),
+                amount: { type: "integer", minimum: 1, description: "Minor units." },
+              },
+            },
+          },
+        },
+      },
+      RecordedPayment: {
+        type: "object",
+        required: ["_id", "trip", "from", "to", "amount", "date", "recordedBy", "createdAt", "updatedAt"],
+        properties: {
+          _id: schemaRef("MongoId"),
+          trip: schemaRef("MongoId"),
+          from: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          to: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          amount: { type: "integer", minimum: 1, description: "Minor units; this record does not move money or count as spending." },
+          date: { type: "string", format: "date-time" },
+          recordedBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          createdAt: { type: "string", format: "date-time" },
+          updatedAt: { type: "string", format: "date-time" },
         },
       },
       BudgetDashboard: {
         type: "object",
         required: ["totalBudget", "totalSpent", "remaining", "utilization", "categories", "recentExpenses"],
         properties: {
-          totalBudget: { type: "number" },
-          totalSpent: { type: "number" },
-          remaining: { type: "number" },
+          totalBudget: { type: "integer", minimum: 0, description: "Minor units." },
+          totalSpent: { type: "integer", minimum: 0, description: "Minor units." },
+          remaining: { type: "integer", minimum: 0, description: "Minor units." },
           utilization: { type: "number", description: "Percentage; can exceed 100." },
           categories: {
             type: "array",
@@ -2630,8 +3274,8 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
               required: ["category", "spent", "limit", "percentage"],
               properties: {
                 category: schemaRef("ExpenseCategory"),
-                spent: { type: "number" },
-                limit: { type: "number" },
+                spent: { type: "integer", minimum: 0, description: "Minor units." },
+                limit: { type: "integer", minimum: 0, description: "Minor units." },
                 percentage: { type: "number", minimum: 0, maximum: 100 },
               },
             },
@@ -2649,6 +3293,8 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
             type: "array",
             items: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
           },
+          isDone: { type: "boolean" },
+          assignee: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary"), { type: "null" }] },
         },
       },
       ChecklistCategory: {
@@ -2724,6 +3370,40 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
           size: { type: "integer", minimum: 0 },
           createdAt: { type: "string", format: "date-time" },
           updatedAt: { type: "string", format: "date-time" },
+        },
+      },
+      HighlightPhoto: {
+        type: "object",
+        required: ["_id", "tripId", "kind", "uploadedBy", "originalName", "public_id", "originalUrl", "thumbnailUrl", "format", "size", "createdAt"],
+        properties: {
+          _id: schemaRef("MongoId"),
+          tripId: schemaRef("MongoId"),
+          kind: { type: "string", const: "photo" },
+          uploadedBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          originalName: { type: "string" },
+          public_id: { type: "string" },
+          originalUrl: { type: "string", format: "uri", description: "Original-size image download." },
+          thumbnailUrl: { type: "string", format: "uri", description: "Cloudinary thumbnail with f_auto and q_auto." },
+          format: { type: "string" },
+          size: { type: "integer", minimum: 0, description: "Bytes." },
+          createdAt: { type: "string", format: "date-time" },
+        },
+      },
+      AlbumLink: {
+        type: "object",
+        required: ["_id", "tripId", "kind", "createdBy", "title", "url", "createdAt"],
+        properties: {
+          _id: schemaRef("MongoId"),
+          tripId: schemaRef("MongoId"),
+          kind: { type: "string", const: "albumLink" },
+          createdBy: { oneOf: [schemaRef("MongoId"), schemaRef("UserSummary")] },
+          title: { type: "string" },
+          url: {
+            type: "string",
+            format: "uri",
+            description: "HTTPS only; hostname must be drive.google.com, photos.google.com, or photos.app.goo.gl.",
+          },
+          createdAt: { type: "string", format: "date-time" },
         },
       },
       Message: {

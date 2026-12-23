@@ -1,0 +1,35 @@
+import { create } from 'zustand';
+import type { ChecklistCategory, ChecklistItem } from '@/contract';
+
+interface ChecklistState {
+  checklists: ChecklistCategory[];
+  isLoading: boolean;
+  loadError: string;
+
+  setChecklist: (v: ChecklistCategory[]) => void
+  setLoading: (v: boolean) => void
+  updateChecklistItem: (categoryId: string, itemId: string, updatedItem: ChecklistItem) => void;
+}
+
+export const useChecklistStore = create<ChecklistState>((set) => ({
+  checklists: [],
+  isLoading: false,
+  loadError: "",
+
+  setChecklist: (data) => set({checklists: data}),
+  setLoading: (v) => set({isLoading: v}),
+  
+  updateChecklistItem: (categoryId, itemId, updatedItem) => set((state) => ({
+    checklists: state.checklists.map((category) => {
+      if (category._id === categoryId) {
+        return {
+          ...category,
+          items: category.items.map((item) => 
+            item._id === itemId ? updatedItem : item
+          ),
+        };
+      }
+      return category;
+    }),
+  })),
+}));

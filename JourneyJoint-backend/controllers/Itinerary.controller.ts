@@ -6,7 +6,14 @@
 
 import { itineraryRoutes } from "../contract/itinerary.ts";
 import { HttpError, handle, success, wire } from "../lib/http.ts";
-import { type ActivityInput, addActivityToDay, groundActivityPlace } from "../lib/itinerary.ts";
+import {
+  assertActivityDateWithinTrip,
+  type ActivityInput,
+  addActivityToDay,
+  findDay,
+  groundActivityPlace,
+  normalizeDayKey,
+} from "../lib/itinerary.ts";
 import { refreshItineraryPlaces } from "../lib/placeFreshness.ts";
 import { bumpRevisionFor, socketServer } from "../lib/revisions.ts";
 import { currentUser } from "../middleware/auth.ts";
@@ -23,6 +30,7 @@ const given = <T>(value: T | "" | null | undefined): T | undefined =>
 export const addActivity = handle(itineraryRoutes.addActivity, async ({ body }, req, res) => {
   const { trip } = currentTrip(req);
   const tripId = trip._id;
+  assertActivityDateWithinTrip(body.date, trip.startDate, trip.endDate);
 
   // Clients may only create manual activities; "ai" and "template" are set by the server.
   const activity: ActivityInput = {
@@ -55,6 +63,96 @@ export const addActivity = handle(itineraryRoutes.addActivity, async ({ body }, 
   };
 });
 
+// PUT /api/itinerary/activity/:itineraryId/:activityId
+export const updateActivity = handle(itineraryRoutes.updateActivity, async ({ params, body }, req) => {
+  const { trip } = currentTrip(req);
+  const tripId = trip._id;
+  const dateId = assertActivityDateWithinTrip(body.date, trip.startDate, trip.endDate);
+  const place = body.place ? await groundActivityPlace(body.place) : undefined;
+  const updates = {
+    title: body.title,
+    time: given(body.time),
+    location: given(body.place?.name),
+    notes: given(body.notes),
+    isDone: body.isDone,
+    place,
+  };
+
+  const sourceDay = await Itinerary.findOne({
+    _id: params.itineraryId,
+    trip: tripId,
+    "sections.activities._id": params.activityId,
+  });
+  if (!sourceDay) throw new HttpError(404, "Activity not found in this trip");
+
+  const sourceSection = sourceDay.sections.find((section) =>
+    section.activities.some((activity) => activity._id.toString() === params.activityId),
+  );
+  const sourceActivity = sourceSection?.activities.id(params.activityId);
+  if (!sourceSection || !sourceActivity) throw new HttpError(404, "Activity not found in this trip");
+
+  const currentDateId = dateIdForStoredDay(sourceDay.date);
+  if (dateId === currentDateId) {
+    sourceActivity.set(updates);
+    await sourceDay.save();
+    await bumpRevisionFor(req, tripId, "itinerary");
+    socketServer(req)?.to(tripId.toString()).emit("activity_updated", sourceDay);
+    return success(wire(sourceDay));
+  }
+
+  const movedActivity = { ...sourceActivity.toObject(), ...updates };
+  let destinationDay = await findDay(tripId, dateId);
+  const isNewDestinationDay = !destinationDay;
+  if (!destinationDay) {
+    destinationDay = new Itinerary({
+      trip: tripId,
+      date: normalizeDayKey(dateId),
+      sections: [],
+    });
+  }
+  let destinationSection = destinationDay.sections.find((section) => section.section === sourceSection.section);
+  let destinationSaved = false;
+
+  try {
+    if (destinationSection) destinationSection.activities.push(movedActivity);
+    else {
+      destinationDay.sections.push({ section: sourceSection.section, activities: [movedActivity] });
+      destinationSection = destinationDay.sections[destinationDay.sections.length - 1];
+    }
+    await destinationDay.save();
+    destinationSaved = true;
+
+    sourceSection.activities.pull(params.activityId);
+    if (sourceSection.activities.length === 0) sourceDay.sections.pull(sourceSection._id);
+    if (sourceDay.sections.every((section) => section.activities.length === 0)) {
+      await sourceDay.deleteOne();
+    } else {
+      await sourceDay.save();
+    }
+  } catch (error) {
+    if (destinationSaved && destinationDay) {
+      if (isNewDestinationDay) {
+        await destinationDay.deleteOne();
+      } else {
+        await Itinerary.updateOne(
+          { _id: destinationDay._id, trip: tripId },
+          { $pull: { "sections.$[].activities": { _id: params.activityId } } },
+        );
+      }
+    }
+    throw error;
+  }
+
+  await destinationDay.populate("sections.activities.comments.user", COMMENT_USER_FIELDS);
+  socketServer(req)?.to(tripId.toString()).emit("activity_deleted", {
+    itineraryId: sourceDay._id.toString(),
+    activityId: params.activityId,
+  });
+  socketServer(req)?.to(tripId.toString()).emit("activity_updated", destinationDay);
+  await bumpRevisionFor(req, tripId, "itinerary");
+  return success(wire(destinationDay));
+});
+
 // POST /api/itinerary/activity/status
 export const toggleActivityStatus = handle(itineraryRoutes.setActivityStatus, async ({ body }, req) => {
   const { itineraryId, activityId, isDone } = body;
@@ -63,17 +161,15 @@ export const toggleActivityStatus = handle(itineraryRoutes.setActivityStatus, as
   // "Make it so", never "flip it" (design.md D-022). A flip replayed twice from an offline queue
   // undoes itself; an explicit value replayed any number of times lands on the same state.
   const updated = await Itinerary.findOneAndUpdate(
-    { _id: itineraryId, "sections.activities._id": activityId },
+    { _id: itineraryId, trip: tripId, "sections.activities._id": activityId },
     { $set: { "sections.$[].activities.$[act].isDone": isDone } },
-    { arrayFilters: [{ "act._id": activityId }], new: true },
+    { arrayFilters: [{ "act._id": activityId }], returnDocument: "after" },
   ).populate("sections.activities.comments.user", COMMENT_USER_FIELDS);
 
-  // Nothing changed when the activity isn't on that day: no event, no revision bump.
-  if (updated) {
-    socketServer(req)?.to(tripId).emit("activity_updated", updated);
-    await bumpRevisionFor(req, tripId, "itinerary");
-  }
+  if (!updated) throw new HttpError(404, "Activity not found in this trip");
 
+  socketServer(req)?.to(tripId).emit("activity_updated", updated);
+  await bumpRevisionFor(req, tripId, "itinerary");
   return success(updated ? wire(updated) : null);
 });
 
@@ -99,22 +195,25 @@ export const addActivityComment = handle(itineraryRoutes.addComment, async ({ bo
 // DELETE /api/itinerary/activity/:itineraryId/:activityId/:tripId
 export const deleteActivity = handle(itineraryRoutes.deleteActivity, async ({ params }, req) => {
   const { itineraryId, activityId } = params;
-  // The trip comes from the itinerary day (requireTripMember), not the URL's tripId segment.
   const { trip } = currentTrip(req);
 
   const result = await Itinerary.findOneAndUpdate(
-    { _id: itineraryId },
+    { _id: itineraryId, trip: trip._id, "sections.activities._id": activityId },
     { $pull: { "sections.$[].activities": { _id: activityId } } },
-    { new: true },
+    { returnDocument: "after" },
   ).populate("sections.activities.comments.user", COMMENT_USER_FIELDS);
 
-  if (!result) throw new HttpError(404, "Itinerary day not found");
+  if (!result) throw new HttpError(404, "Activity not found in this trip");
 
   socketServer(req)?.to(trip._id.toString()).emit("activity_deleted", { itineraryId, activityId });
   await bumpRevisionFor(req, trip._id, "itinerary");
 
   return success(wire(result));
 });
+
+function dateIdForStoredDay(date: Date): string {
+  return normalizeDayKey(date).toISOString().slice(0, 10);
+}
 
 // GET /api/itinerary/getTripItinerary/:tripId
 export const getTripItinerary = handle(itineraryRoutes.tripItinerary, async (input, req) => {

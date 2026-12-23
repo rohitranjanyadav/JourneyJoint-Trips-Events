@@ -7,10 +7,13 @@
     "start": "node index.ts",
     "dev": "nodemon --ext ts,json --exec node index.ts",
     "test": "jest",
+    "test:itinerary": "node --experimental-strip-types --test tests/itinerary.test.ts",
+    "test:currency": "node --experimental-strip-types --test tests/currency.test.ts",
     "test:watch": "jest --watch",
     "docs:validate": "node scripts/validate-openapi.ts",
     "typecheck": "tsc --noEmit",
     "smoke": "node scripts/smoke.ts",
+    "money:migrate": "node --experimental-strip-types scripts/migrate-npr-minor-units.ts",
     "lint": "eslint ."
   },
   "keywords": [

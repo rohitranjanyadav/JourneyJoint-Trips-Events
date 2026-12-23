@@ -14,7 +14,7 @@ import Message from "../models/message.model.ts";
 import PlanTemplate from "../models/planTemplate.model.ts";
 import Trip, { type TripFields } from "../models/trip.model.ts";
 import type { UserDocument } from "../models/user.model.ts";
-import { balancesFor, namesOf } from "./balances.ts";
+import { balancesFor, namesOf, normalizeTripCurrency } from "./balances.ts";
 import { getBalance } from "./credits.ts";
 import { dayId, tripDayIds } from "./itinerary.ts";
 import { geocode, getDailyWeather } from "./weather.ts";
@@ -52,7 +52,7 @@ function compactTrip(trip: HomeTrip, today: string) {
     startDate: trip.startDate,
     endDate: trip.endDate,
     memberCount: trip.members.length,
-    currency: trip.budget?.currency ?? "INR",
+    currency: normalizeTripCurrency(trip.budget?.currency),
     status: start <= today ? ("ongoing" as const) : ("upcoming" as const),
     daysUntil: Math.max(0, Math.round((Date.parse(`${start}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / DAY_MS)),
     totalDays: tripDayIds(start, end).length,
@@ -267,7 +267,7 @@ export async function buildHome(user: UserDocument) {
     activeTrips: others.slice(0, 3).map((trip) => compactTrip(trip, today)),
     tripCount: trips.length,
     balances: {
-      currency: headline?.currency ?? next?.budget?.currency ?? "INR",
+      currency: headline?.currency ?? next?.budget?.currency ?? "NPR",
       youAreOwed: headline?.youAreOwed ?? 0,
       youOwe: headline?.youOwe ?? 0,
       owedBy: namesOf(allDebts.filter((d) => d.direction === "owed")),

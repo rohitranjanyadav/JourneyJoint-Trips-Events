@@ -6,7 +6,7 @@ import { z } from "zod";
 import { CreditBalance } from "./credits.ts";
 import { Id, IsoDateTime, ok, route } from "./http.ts";
 import { TripPlace, TripTheme } from "./places.ts";
-import { TripImage, TripRole } from "./trips.ts";
+import { TripCurrency, TripImage, TripRole } from "./trips.ts";
 import { UserSummary } from "./users.ts";
 import { WeatherDay } from "./weather.ts";
 
@@ -23,7 +23,7 @@ export const CompactTrip = z.object({
   endDate: IsoDateTime,
   memberCount: z.number().int(),
   /** The trip's budget currency. */
-  currency: z.string(),
+  currency: TripCurrency,
   status: z.enum(["upcoming", "ongoing"]),
   /** 0 once the trip has started. */
   daysUntil: z.number().int(),
@@ -43,9 +43,9 @@ export type NextTrip = z.infer<typeof NextTrip>;
 
 /** Money across trips in one currency. */
 export const CurrencyTotal = z.object({
-  currency: z.string(),
-  youAreOwed: z.number(),
-  youOwe: z.number(),
+  currency: TripCurrency,
+  youAreOwed: z.number().int().safe().nonnegative(),
+  youOwe: z.number().int().safe().nonnegative(),
 });
 export type CurrencyTotal = z.infer<typeof CurrencyTotal>;
 
@@ -135,7 +135,7 @@ export const WalletDebt = z.object({
   /** `owed`: the counterpart owes you (you paid, so you can settle it). `owe`: you owe them. */
   direction: z.enum(["owed", "owe"]),
   counterpart: UserSummary,
-  amount: z.number(),
+  amount: z.number().int().safe().nonnegative(),
   title: z.string(),
   expenseId: Id,
 });
@@ -155,14 +155,14 @@ export const WalletTrip = z.object({
     role: TripRole,
   }),
   /** The trip's budget currency. */
-  currency: z.string(),
-  youAreOwed: z.number(),
-  youOwe: z.number(),
+  currency: TripCurrency,
+  youAreOwed: z.number().int().safe().nonnegative(),
+  youOwe: z.number().int().safe().nonnegative(),
   debts: z.array(WalletDebt),
   budget: z.object({
-    total: z.number(),
-    spent: z.number(),
-    remaining: z.number(),
+    total: z.number().int().safe().nonnegative(),
+    spent: z.number().int().safe().nonnegative(),
+    remaining: z.number().int().safe().nonnegative(),
     utilization: z.number(),
   }),
 });

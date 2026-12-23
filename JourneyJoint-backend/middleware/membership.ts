@@ -13,6 +13,7 @@ import mongoose, { type Types } from "mongoose";
 import { HttpError } from "../lib/http.ts";
 import Itinerary from "../models/Itinerary.model.ts";
 import Trip, { type TripDocument, type TripRole } from "../models/trip.model.ts";
+import { isTripMemberAllowed } from "../lib/tripPermissions.ts";
 import { currentUser } from "./auth.ts";
 
 /** A string field from params, body or query; anything else counts as absent. */
@@ -45,8 +46,8 @@ export const requireTripMember =
       if (!trip) throw new HttpError(404, "Trip not found");
 
       const member = findMember(trip, currentUser(req)._id);
-      if (!member) throw new HttpError(403, "You are not part of this trip");
-      if (roles && !roles.includes(member.role)) throw new HttpError(403, "You do not have permission");
+      if (!member || !isTripMemberAllowed(member.role)) throw new HttpError(403, "You are not part of this trip");
+      if (!isTripMemberAllowed(member.role, roles)) throw new HttpError(403, "You do not have permission");
 
       req.trip = trip;
       req.tripRole = member.role;

@@ -13,6 +13,8 @@ export const ChecklistItem = z.object({
   _id: Id,
   title: z.string(),
   completedBy: z.array(ref(UserSummary)),
+  isDone: z.boolean().optional(),
+  assignee: ref(UserSummary).nullable().optional(),
 });
 export type ChecklistItem = z.infer<typeof ChecklistItem>;
 
@@ -43,8 +45,15 @@ export const AddChecklistItemsBody = z.object({
       error: "Please provide an array of items.",
     })
     .min(1, "Please provide an array of items."),
+  assignedTo: Id.nullish(),
 });
 export type AddChecklistItemsBody = z.input<typeof AddChecklistItemsBody>;
+
+export const UpdateChecklistItemBody = z.object({
+  title: z.string().trim().min(1).optional(),
+  categoryName: z.string().trim().min(1).optional(),
+  assignedTo: Id.nullable().optional(),
+});
 
 export const ToggleChecklistItemParams = z.object({
   tripId: idParam("trip id"),
@@ -77,5 +86,16 @@ export const checklistRoutes = {
     params: ToggleChecklistItemParams,
     body: ToggleChecklistItemBody,
     response: ok(ChecklistItem),
+  }),
+  updateItem: route({
+    method: "PATCH",
+    path: "/checklist/:tripId/items/:itemId",
+    body: UpdateChecklistItemBody,
+    response: ok(Checklist),
+  }),
+  deleteItem: route({
+    method: "DELETE",
+    path: "/checklist/:tripId/items/:itemId",
+    response: ok(Checklist),
   }),
 };

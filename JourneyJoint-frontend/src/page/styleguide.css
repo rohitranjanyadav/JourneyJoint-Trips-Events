@@ -1,0 +1,142 @@
+.design-guide {
+  min-height: 100vh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: var(--text-body);
+}
+
+.design-guide *,
+.design-guide *::before,
+.design-guide *::after {
+  box-sizing: border-box;
+}
+
+.design-guide h1,
+.design-guide h2 {
+  font-family: var(--font-heading);
+  font-weight: 700;
+}
+
+.design-guide-shell {
+  width: min(100% - var(--space-4) * 2, 1080px);
+  margin: 0 auto;
+  padding: var(--space-4) 0;
+}
+
+.design-guide-header {
+  margin-bottom: var(--space-3);
+}
+
+.design-guide-header p {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.design-guide-header p:first-child {
+  color: var(--color-primary);
+  font-weight: 700;
+}
+
+.design-guide-header h1 {
+  margin: var(--space-1) 0;
+  font-size: var(--text-h1);
+  line-height: 1;
+}
+
+.design-guide-label {
+  margin: 0 0 var(--space-1);
+  font: 700 1rem var(--font-body);
+}
+
+.design-guide-colors {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.design-guide-swatch {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: var(--space-1);
+  background: var(--color-surface);
+  font-size: 0.875rem;
+}
+
+.design-guide-swatch-chip {
+  height: 48px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-input);
+}
+
+.design-guide-swatch code {
+  overflow-wrap: anywhere;
+  font-size: 0.75rem;
+}
+
+.design-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.design-guide-panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-2);
+}
+
+.design-guide-panel h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: 1.05;
+}
+
+.design-guide-body {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.design-guide-type-sizes {
+  margin: 0;
+  font-size: var(--text-h3);
+  font-weight: 700;
+}
+
+.design-guide-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.design-guide-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.design-guide :focus-visible {
+  outline: 3px solid var(--color-primary-edge);
+  outline-offset: 3px;
+}
+
+@media (max-width: 760px) {
+  .design-guide-colors {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .design-guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .design-guide-header h1 {
+    font-size: var(--text-h2);
+  }
+}

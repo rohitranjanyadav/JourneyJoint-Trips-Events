@@ -137,7 +137,7 @@ async function main(): Promise<void> {
     body: {
       selectedTripId: tripId,
       title: "Dinner",
-      amount: 1200,
+      amount: 120000,
       category: "Food",
       splitType: "equally",
       participants: [friendId],

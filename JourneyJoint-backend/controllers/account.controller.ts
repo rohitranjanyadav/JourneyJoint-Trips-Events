@@ -239,13 +239,13 @@ export const exportMyData = handle(userRoutes.exportMe, async (input, req) => {
 
   const [trips, messages, expenses, files, itineraries, checklists, aiThreads, aiMessages, creditLedger] = await Promise.all([
     Trip.find({ "members.user": userId })
-      .select("name location description startDate endDate members createdAt")
+      .select("name location description startDate endDate members budget.currency createdAt")
       .lean(),
     Message.find({ sender: userId }).select("trip text createdAt").lean(),
     Expense.find({
       $or: [{ paidBy: userId }, { recordedBy: userId }, { "splitDetails.user": userId }],
     })
-      .select("trip title description amount category paidBy splitType splitDetails expenseDate")
+      .select("trip title description amount currency category paidBy payerShare splitType splitDetails expenseDate")
       .lean(),
     File.find({ uploadedBy: userId }).select("tripId name category notes url fileType size createdAt").lean(),
     Itinerary.find({ "sections.activities.comments.user": userId }).select("trip date sections").lean(),
@@ -291,6 +291,7 @@ export const exportMyData = handle(userRoutes.exportMe, async (input, req) => {
         description: trip.description,
         startDate: trip.startDate,
         endDate: trip.endDate,
+        currency: trip.budget?.currency ?? "NPR",
         role: trip.members.find((m) => m.user.toString() === userIdString)?.role,
         joinedAt: trip.members.find((m) => m.user.toString() === userIdString)?.joinedAt,
       })),
@@ -303,6 +304,8 @@ export const exportMyData = handle(userRoutes.exportMe, async (input, req) => {
         title: expense.title,
         description: expense.description,
         amount: expense.amount,
+        currency: expense.currency,
+        payerShare: expense.payerShare,
         category: expense.category,
         expenseDate: expense.expenseDate,
         youPaid: expense.paidBy?.toString() === userIdString,

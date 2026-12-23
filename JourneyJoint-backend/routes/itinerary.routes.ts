@@ -7,6 +7,7 @@ import {
   deleteActivity,
   getTripItinerary,
   toggleActivityStatus,
+  updateActivity,
 } from "../controllers/Itinerary.controller.ts";
 import { contractRouter, register } from "../lib/http.ts";
 import { protect } from "../middleware/auth.ts";
@@ -16,10 +17,11 @@ const router = contractRouter("/itinerary"); // mounted at /api/itinerary in ind
 
 // Every route checks trip membership (ai-plan §5.1). Routes that name an itinerary day resolve the
 // trip from that day, so a client-supplied tripId can't point at a different trip.
-register(router, itineraryRoutes.addActivity, protect, requireTripMember(), addActivity);
+register(router, itineraryRoutes.addActivity, protect, requireTripMember(["owner", "editor"]), addActivity);
 register(router, itineraryRoutes.tripItinerary, protect, requireTripMember(), getTripItinerary);
-register(router, itineraryRoutes.setActivityStatus, protect, requireTripMember(), toggleActivityStatus);
+register(router, itineraryRoutes.updateActivity, protect, requireTripMember(["owner", "editor"]), updateActivity);
+register(router, itineraryRoutes.setActivityStatus, protect, requireTripMember(["owner", "editor"]), toggleActivityStatus);
 register(router, itineraryRoutes.addComment, protect, requireTripMember(), addActivityComment);
-register(router, itineraryRoutes.deleteActivity, protect, requireTripMember(), deleteActivity);
+register(router, itineraryRoutes.deleteActivity, protect, requireTripMember(["owner", "editor"]), deleteActivity);
 
 export default router.router;
