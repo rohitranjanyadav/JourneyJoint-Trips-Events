@@ -59,7 +59,7 @@ export default function DeleteAccount() {
     <LegalShell>
       <div className="space-y-8">
         <header className="space-y-2">
-          <h1 className="text-3xl font-bold text-navy">Delete your Trip Tribe account</h1>
+          <h1 className="text-3xl font-bold text-navy">Delete your Jhola account</h1>
           <p className="text-muted-foreground">
             You can delete your account and data at any time, from the app or from this page.
           </p>
@@ -82,7 +82,7 @@ export default function DeleteAccount() {
             <CircleCheck className="mt-0.5 h-5 w-5 shrink-0" />
             <div className="space-y-1">
               <p className="font-semibold">Your account has been deleted.</p>
-              <p className="text-sm">Thanks for travelling with Trip Tribe.</p>
+              <p className="text-sm">Thanks for travelling with Jhola.</p>
             </div>
           </section>
         ) : isSignedIn ? (

@@ -1,11 +1,11 @@
-# ✈️ TripTribe: Collaborative Trip Planning Made Simple
+# Jhola: Collaborative Trip Planning Made Simple
 
 **Live Demo:** [https://trip-tribe-frontend-steel.vercel.app/](https://trip-tribe-frontend-steel.vercel.app)
 
 ---
 
 ## 📖 Overview
-**TripTribe** is a modern, full-stack collaborative platform designed to take the friction out of group travel. Whether you are planning a weekend getaway or a long-distance journey, TripTribe brings all your logistics—itinerary, budgeting, and checklists—into a single, real-time synchronized dashboard.
+**Jhola** is a modern, full-stack collaborative platform designed to take the friction out of group travel. Whether you are planning a weekend getaway or a long-distance journey, Jhola brings all your logistics—itinerary, budgeting, and checklists—into a single, real-time synchronized dashboard.
 
 ### The Problem It Solves
 Planning trips with a group often involves fragmented spreadsheets and messy chat threads. 
@@ -87,12 +87,12 @@ Planning trips with a group often involves fragmented spreadsheets and messy cha
 
 1. **Clone the this(frontend) repository**
    ```bash
-   git clone https://github.com/abhishek-2k23/TripTribe-frontend
-   cd triptribe-frontend
+   git clone https://github.com/abhishek-2k23/JourneyJoint-frontend
+   cd JourneyJoint-frontend
    npm install
 
 2. **Clone the backend repository**
    ```bash
-   git clone https://github.com/abhishek-2k23/TripTribe-backend
-   cd triptribe-backend
+   git clone https://github.com/abhishek-2k23/JourneyJoint-backend
+   cd JourneyJoint-backend
    npm install

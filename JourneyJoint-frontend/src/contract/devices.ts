@@ -1,4 +1,4 @@
-// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.
+// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.
 
 // contract/devices.ts — push registration (one app installation on one device).
 

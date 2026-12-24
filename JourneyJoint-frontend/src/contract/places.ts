@@ -1,4 +1,4 @@
-// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.
+// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.
 
 // contract/places.ts — structured places on trips and activities, and the Geoapify proxy.
 

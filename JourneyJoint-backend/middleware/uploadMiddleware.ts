@@ -29,7 +29,7 @@ async function uploadParams(req: Request, file: Express.Multer.File): Promise<Up
   const cover = memoryPhoto || isPublicScope(readField(req.query, "scope") ?? readField(req.body, "scope"));
 
   return {
-    folder: memoryPhoto ? "TripTribe/Highlights" : "TripTribe",
+    folder: memoryPhoto ? "Jhola/Highlights" : "Jhola",
     resource_type: memoryPhoto ? "image" : "auto",
     type: cover ? "upload" : "authenticated",
     public_id: Date.now() + "-" + file.originalname,

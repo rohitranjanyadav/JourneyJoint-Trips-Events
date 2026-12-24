@@ -6,10 +6,10 @@ This document describes the request and response contract implemented by the Tri
 
 | Purpose | Local URL |
 | --- | --- |
-| Server | `http://localhost:3000` | `https://triptribe-backend-mgl2.onrender.com`
-| API base | `http://localhost:3000/api` | https://triptribe-backend-mgl2.onrender.com/api
-| Interactive API documentation | `http://localhost:3000/api-docs` | https://triptribe-backend-mgl2.onrender.com/api-docs 
-| OpenAPI 3.1 JSON | `http://localhost:3000/api-docs/openapi.json` | https://triptribe-backend-mgl2.onrender.com/api-docs/openapi.json
+| Server | `http://localhost:3000` | Configure your Jhola deployment URL
+| API base | `http://localhost:3000/api` | Configure your Jhola deployment URL with `/api`
+| Interactive API documentation | `http://localhost:3000/api-docs` | Configure your Jhola deployment URL with `/api-docs`
+| OpenAPI 3.1 JSON | `http://localhost:3000/api-docs/openapi.json` | Configure your Jhola deployment URL with `/api-docs/openapi.json`
 
 In a deployed environment, replace `http://localhost:3000` with the deployed backend origin. All route paths below are relative to `/api`.
 
@@ -1065,7 +1065,7 @@ File creation is a two-step process: upload bytes with `/files/upload-raw`, then
 
 ### `POST /files/upload-raw`
 
-Uploads one file to Cloudinary folder `TripTribe` using `resource_type: auto`.
+Uploads one file to Cloudinary folder `Jhola` using `resource_type: auto`.
 
 - Authentication: required. No membership check is possible here — the same route uploads trip covers, which are chosen before the trip exists — so the trip is checked at `finalize`.
 - Content type: `multipart/form-data`.
@@ -1116,7 +1116,7 @@ Creates the MongoDB file record after raw upload.
   "category": "Tickets",
   "notes": "Outbound and return tickets",
   "url": "https://res.cloudinary.com/example/raw/upload/tickets.pdf",
-  "public_id": "TripTribe/1720000000000-tickets.pdf",
+  "public_id": "Jhola/1720000000000-tickets.pdf",
   "fileType": "application/pdf",
   "size": 245760
 }

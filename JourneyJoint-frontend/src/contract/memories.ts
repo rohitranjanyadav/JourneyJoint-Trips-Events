@@ -1,4 +1,4 @@
-// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.
+// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.
 
 // contract/memories.ts — trip highlight photos and external album links.
 

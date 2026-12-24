@@ -19,7 +19,7 @@ export default function WhoOwesWhoList() {
         <div className="mx-auto w-full flex flex-col items-center justify-center">
           {" "}
           <img
-            src="https://res.cloudinary.com/daamrpzus/image/upload/v1772927233/TripTribe/ChatGPT_Image_Mar_8__2026__05_12_24_AM-removebg-preview_fcutxd.png"
+            src="https://res.cloudinary.com/daamrpzus/image/upload/v1772927233/Jhola/ChatGPT_Image_Mar_8__2026__05_12_24_AM-removebg-preview_fcutxd.png"
             alt="no deb"
           />{" "}
           <p className="text-navy text-2xl font-semibold">

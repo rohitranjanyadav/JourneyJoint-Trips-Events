@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import express, { type RequestHandler } from "express";
 import mongoose from "mongoose";
+import "./testDatabase.ts";
 
 import { itineraryRoutes } from "../contract/itinerary.ts";
 import { addActivity, deleteActivity, getTripItinerary, toggleActivityStatus, updateActivity } from "../controllers/Itinerary.controller.ts";
@@ -14,15 +15,8 @@ import Trip from "../models/trip.model.ts";
 import User, { type UserDocument } from "../models/user.model.ts";
 
 const mongoUri = process.env.TEST_MONGODB_URI;
-if (!mongoUri) {
-  throw new Error("Set TEST_MONGODB_URI to a local MongoDB connection before running itinerary integration tests.");
-}
-const mongoHost = new URL(mongoUri).hostname;
-if (!["localhost", "127.0.0.1", "::1"].includes(mongoHost)) {
-  throw new Error("Itinerary integration tests only run against a local MongoDB host.");
-}
-
-const databaseName = `trip_activity_test_${process.pid}_${crypto.randomUUID().replaceAll("-", "")}`;
+if (!mongoUri) throw new Error("TEST_MONGODB_URI is required.");
+const databaseName = `trip_activity_${process.pid}_${crypto.randomUUID().replaceAll("-", "")}_test`;
 const users = new Map<string, UserDocument>();
 
 const app = express();
@@ -326,5 +320,20 @@ describe("trip itinerary activity permissions and dates", () => {
 
     const unchanged = await Itinerary.findById(dayB.day._id);
     assert.ok(unchanged?.sections[0]?.activities.id(dayB.activity._id));
+  });
+
+  it("allows an owner to delete an activity from their trip", async () => {
+    const trip = await createTrip(owner);
+    const { day, activity } = await createDay(trip._id, "2026-12-24");
+
+    const response = await call(
+      "DELETE",
+      `/api/itinerary/activity/${day._id}/${activity._id}/${trip._id}`,
+      owner,
+    );
+
+    assert.equal(response.status, 200);
+    const remaining = await Itinerary.findById(day._id);
+    assert.equal(remaining?.sections.some((section) => section.activities.id(activity._id)), false);
   });
 });

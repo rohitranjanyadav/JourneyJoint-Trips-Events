@@ -4,7 +4,7 @@
  * Kept word-for-word in sync with trip-planner-frontend/src/content/legal.ts — the stores check
  * that the in-app text matches the published pages. Change both together.
  *
- * This is a starting point written against how Trip Tribe actually handles data (email/password
+ * This is a starting point written against how Jhola actually handles data (email/password
  * sign-in,
  * MongoDB, Cloudinary, Anthropic for AI, Google Maps Platform, RevenueCat, the deletion flow in
  * Backend/controllers/account.controller.js). Have it reviewed before publishing, and set
@@ -52,7 +52,7 @@ export const PRIVACY_POLICY: LegalDocumentContent = {
   title: 'Privacy Policy',
   effectiveDate: EFFECTIVE_DATE,
   intro:
-    'Trip Tribe helps groups plan trips together. This policy explains what information we collect, how we use it, who can see it, and the choices you have.',
+    'Jhola helps groups plan trips together. This policy explains what information we collect, how we use it, who can see it, and the choices you have.',
   sections: [
     {
       heading: 'Information we collect',
@@ -62,7 +62,7 @@ export const PRIVACY_POLICY: LegalDocumentContent = {
       bullets: [
         'Account details you give us when you sign up: your name, email address and password. We store only a one-way hash of your password, never the password itself.',
         'Content you add to trips: trip details, itinerary activities and comments, checklists, expenses and budgets, discussion messages, and files or photos you upload.',
-        "What you ask Trip Tribe's AI features: chat messages, trip plan requests and receipt photos you choose to scan.",
+        "What you ask Jhola's AI features: chat messages, trip plan requests and receipt photos you choose to scan.",
         'Places you search for or add to an itinerary.',
         'If you allow notifications, a push token that lets us send them to your device.',
         'If you buy credits, a record of the purchase from the App Store or Google Play. We never see your payment card details.',
@@ -75,7 +75,7 @@ export const PRIVACY_POLICY: LegalDocumentContent = {
         "We don't sell your information, show ads, or use third-party analytics. We don't use your content to train AI models.",
       ],
       bullets: [
-        'To provide Trip Tribe and keep your trips in sync with the other members.',
+        'To provide Jhola and keep your trips in sync with the other members.',
         'To answer AI requests: drafting itineraries, suggesting packing lists, reading receipts and answering questions about your trip.',
         'To show maps, places, travel times and weather for your trips.',
         'To notify you about changes to your trips and about finished AI plans.',
@@ -102,7 +102,7 @@ export const PRIVACY_POLICY: LegalDocumentContent = {
         'Anthropic, for the AI features described above.',
         'Google Maps Platform, for place search, maps, place photos and travel times. Your searches and the locations of your trips and activities are sent to Google.',
         "Open-Meteo, for weather forecasts. It receives your trip's location and dates.",
-        'RevenueCat, Apple and Google, for credit purchases and restoring them. RevenueCat receives your Trip Tribe account ID, not your name or email.',
+        'RevenueCat, Apple and Google, for credit purchases and restoring them. RevenueCat receives your Jhola account ID, not your name or email.',
         'Cloudinary, for storing uploaded files and images.',
         'Our MongoDB database host, for storing trip data, and our server host, for running the service.',
         'Expo, for delivering app updates and push notifications, which Apple and Google pass on to your device.',
@@ -142,7 +142,7 @@ export const PRIVACY_POLICY: LegalDocumentContent = {
     {
       heading: 'Children',
       paragraphs: [
-        "Trip Tribe isn't directed at children under 13, and we don't knowingly collect their information.",
+        "Jhola isn't directed at children under 13, and we don't knowingly collect their information.",
       ],
     },
     {
@@ -170,18 +170,18 @@ export const TERMS_OF_SERVICE: LegalDocumentContent = {
   title: 'Terms of Service',
   effectiveDate: EFFECTIVE_DATE,
   intro:
-    'These terms apply when you use Trip Tribe on the web or in the app. By creating an account or using Trip Tribe, you agree to them.',
+    'These terms apply when you use Jhola on the web or in the app. By creating an account or using Jhola, you agree to them.',
   sections: [
     {
-      heading: 'Using Trip Tribe',
+      heading: 'Using Jhola',
       paragraphs: [
-        'You must be at least 13 years old to use Trip Tribe.',
+        'You must be at least 13 years old to use Jhola.',
       ],
     },
     {
       heading: 'Your account',
       paragraphs: [
-        "You sign in with your email and password. You're responsible for activity on your Trip Tribe account and for keeping your password secure.",
+        "You sign in with your email and password. You're responsible for activity on your Jhola account and for keeping your password secure.",
       ],
     },
     {
@@ -208,7 +208,7 @@ export const TERMS_OF_SERVICE: LegalDocumentContent = {
     {
       heading: 'AI features',
       paragraphs: [
-        "Trip Tribe's AI features suggest itineraries, packing lists, expense details from receipts, and answers to your questions. These suggestions are generated automatically and can be inaccurate or out of date: opening hours, prices, routes, travel times and availability may be wrong.",
+        "Jhola's AI features suggest itineraries, packing lists, expense details from receipts, and answers to your questions. These suggestions are generated automatically and can be inaccurate or out of date: opening hours, prices, routes, travel times and availability may be wrong.",
         "Check suggestions yourself before you book, pay or travel, and don't rely on them for safety, health, legal or visa decisions. AI plans are only added to a trip when a member accepts them.",
       ],
     },
@@ -227,19 +227,19 @@ export const TERMS_OF_SERVICE: LegalDocumentContent = {
     {
       heading: 'Expenses and balances',
       paragraphs: [
-        "Budgets, expenses and balances are a tracking tool. Trip Tribe doesn't move money between members, and we aren't responsible for settling debts between them.",
+        "Budgets, expenses and balances are a tracking tool. Jhola doesn't move money between members, and we aren't responsible for settling debts between them.",
       ],
     },
     {
       heading: 'Availability',
       paragraphs: [
-        "We work to keep Trip Tribe running, but it's provided as is, without warranties of any kind. We may change or discontinue features.",
+        "We work to keep Jhola running, but it's provided as is, without warranties of any kind. We may change or discontinue features.",
       ],
     },
     {
       heading: 'Liability',
       paragraphs: [
-        "To the extent the law allows, we aren't liable for indirect or consequential losses, or for travel arrangements, bookings or payments made using information in Trip Tribe, including AI suggestions.",
+        "To the extent the law allows, we aren't liable for indirect or consequential losses, or for travel arrangements, bookings or payments made using information in Jhola, including AI suggestions.",
       ],
     },
     {
@@ -251,7 +251,7 @@ export const TERMS_OF_SERVICE: LegalDocumentContent = {
     {
       heading: 'Changes to these terms',
       paragraphs: [
-        "If we change these terms we'll update the effective date above. Continuing to use Trip Tribe after a change means you accept the updated terms.",
+        "If we change these terms we'll update the effective date above. Continuing to use Jhola after a change means you accept the updated terms.",
       ],
     },
     {

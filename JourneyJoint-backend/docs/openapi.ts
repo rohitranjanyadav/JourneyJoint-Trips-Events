@@ -1397,7 +1397,7 @@ Trip documents are stored as authenticated Cloudinary assets and have **no perma
             category: "Tickets",
             notes: "Outbound and return tickets",
             url: "https://res.cloudinary.com/example/raw/upload/tickets.pdf",
-            public_id: "TripTribe/1720000000000-tickets.pdf",
+            public_id: "Jhola/1720000000000-tickets.pdf",
             fileType: "application/pdf",
             size: 245760,
           },

@@ -13,7 +13,7 @@ import type { AiJobRunner } from "../contract/ai.ts";
 
 export const AI_JOB_EVENT = "ai/job.requested";
 
-export const inngest = new Inngest({ id: "triptribe-backend" });
+export const inngest = new Inngest({ id: "jhola-backend" });
 
 export const jobRunnerMode = (): AiJobRunner =>
   process.env.INNGEST_EVENT_KEY || process.env.INNGEST_DEV ? "inngest" : "inline";

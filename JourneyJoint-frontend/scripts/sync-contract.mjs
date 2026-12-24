@@ -12,12 +12,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const source = path.resolve(root, process.env.CONTRACT_SOURCE ?? "../TripTribe-backend/contract");
+const source = path.resolve(root, process.env.CONTRACT_SOURCE ?? "../JourneyJoint-backend/contract");
 const target = path.join(root, "src/contract");
 const check = process.argv.includes("--check");
 
 const HEADER =
-  "// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.\n\n";
+  "// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.\n\n";
 
 if (!fs.existsSync(source)) {
   console.warn(`contract: ${source} not found; skipping (src/contract is used as committed).`);

@@ -1,4 +1,4 @@
-// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.
+// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.
 
 // contract/credits.ts — AI credits: the signed-in user's balance and ledger, and the RevenueCat
 // webhook that turns store purchases into credits.

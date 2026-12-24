@@ -10,6 +10,7 @@
     "test:itinerary": "node --experimental-strip-types --test tests/itinerary.test.ts",
     "test:currency": "node --experimental-strip-types --test tests/currency.test.ts",
     "test:socket-security": "node --experimental-strip-types --test tests/socket-security.test.ts",
+    "test:phase1": "node --import dotenv/config --experimental-strip-types --test tests/itinerary.test.ts tests/phase1.integration.test.ts",
     "test:watch": "jest --watch",
     "docs:validate": "node scripts/validate-openapi.ts",
     "typecheck": "tsc --noEmit",

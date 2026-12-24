@@ -64,7 +64,7 @@ export const finalizeFileRecord = handle(fileRoutes.finalize, async ({ body }, r
   if (!fileType || !allowedTypes.has(fileType.toLowerCase())) {
     throw new HttpError(400, "Upload a PDF, JPG or PNG file.");
   }
-  if (!public_id.startsWith("TripTribe/")) throw new HttpError(400, "Upload the file through the trip file uploader.");
+  if (!public_id.startsWith("Jhola/")) throw new HttpError(400, "Upload the file through the trip file uploader.");
   const asset = await cloudinary.api.resource(public_id, {
     resource_type: delivery.resourceType,
     type: "authenticated",

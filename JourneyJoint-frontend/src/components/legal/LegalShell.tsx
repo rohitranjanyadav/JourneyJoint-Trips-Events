@@ -14,7 +14,7 @@ export default function LegalShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-6">
           <Link to="/" className="flex items-center gap-2">
             <Compass className="h-6 w-6 text-primary" />
-            <span className="text-lg font-bold text-foreground">Trip Tribe</span>
+            <span className="text-lg font-bold text-foreground">Jhola</span>
           </Link>
           <Link to="/signin" className="text-sm font-medium text-muted-foreground hover:text-foreground">
             Sign in
@@ -29,7 +29,7 @@ export default function LegalShell({ children }: { children: ReactNode }) {
           <Link to="/privacy" className="hover:text-foreground">Privacy Policy</Link>
           <Link to="/terms" className="hover:text-foreground">Terms of Service</Link>
           <Link to="/delete-account" className="hover:text-foreground">Delete account</Link>
-          <span>© 2026 Trip Tribe</span>
+          <span>© 2026 Jhola</span>
         </div>
       </footer>
     </div>

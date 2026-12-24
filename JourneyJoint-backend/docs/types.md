@@ -61,7 +61,7 @@ against a running server.
 
 4. **Contract index** — new route groups are added to `contract/index.ts`.
 
-5. Sync the clients: `npm run contract:sync` in `TripTribe-frontend` and `TripTribe-Mobile`.
+5. Sync the clients: `npm run contract:sync` in `JourneyJoint-frontend` and `JourneyJoint-Mobile`.
 
 ## Rules
 

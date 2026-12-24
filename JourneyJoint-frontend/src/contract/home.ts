@@ -1,4 +1,4 @@
-// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.
+// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.
 
 // contract/home.ts — the two cross-trip screens: Home (`GET /home`) and Wallet (`GET /wallet`).
 // Both aggregate across every trip the signed-in user belongs to.

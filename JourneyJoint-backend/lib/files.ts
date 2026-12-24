@@ -42,7 +42,7 @@ export interface DeliveryInfo {
  * storage adapter hands back only `secure_url`, so they are read from it rather than guessed.
  * `resource_type: 'auto'` makes guessing wrong in practice — Cloudinary files PDFs under `image`.
  *
- *   https://res.cloudinary.com/<cloud>/image/authenticated/s--sig--/v123/TripTribe/file.pdf
+ *   https://res.cloudinary.com/<cloud>/image/authenticated/s--sig--/v123/Jhola/file.pdf
  */
 export function parseDeliveryUrl(url: unknown): DeliveryInfo {
   const match = /\/(image|video|raw)\/(upload|authenticated|private)\/(?:s--[^/]+--\/)?(?:v\d+\/)?(.+)$/.exec(

@@ -155,7 +155,7 @@ async function request(route: RouteDef, options: RawOptions = {}): Promise<unkno
   try {
     response = await fetch(url, { method: route.method, headers, body })
   } catch {
-    throw new ApiError("Can't reach Trip Tribe. Check your connection and try again.", 0)
+    throw new ApiError("Can't reach Jhola. Check your connection and try again.", 0)
   }
 
   const json = await readJson(response)

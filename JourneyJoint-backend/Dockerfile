@@ -1,4 +1,4 @@
-# Trip Tribe backend.
+# Jhola backend.
 #
 # `dev` is what docker-compose.yml runs locally: source is bind-mounted and nodemon restarts on
 # change. `prod` is a self-contained image with production dependencies only.

@@ -1,7 +1,7 @@
 # Local stack: `docker compose up --build`
 #
 #   API        http://localhost:3000        (docs at /api-docs)
-#   MongoDB    mongodb://localhost:27017/triptribe?directConnection=true
+#   MongoDB    mongodb://localhost:27017/jhola?directConnection=true
 #   Inngest    http://localhost:8288        (only with `--profile inngest`)
 #
 # Secrets (Cloudinary, Anthropic, Geoapify) come from .env, which is optional so the
@@ -37,7 +37,7 @@ services:
       - path: .env
         required: false
     environment:
-      MONGODB_URI: mongodb://mongo:27017/triptribe?replicaSet=rs0
+      MONGODB_URI: mongodb://mongo:27017/jhola?replicaSet=rs0
       PORT: "3000"
       # Signs session tokens. The fallback is for local use only; set a real one in .env anywhere else.
       JWT_SECRET: ${JWT_SECRET:-local-dev-only-not-a-secret}

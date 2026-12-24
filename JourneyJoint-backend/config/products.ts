@@ -22,12 +22,12 @@ export interface CreditSubscription {
 export type CreditProduct = CreditPack | CreditSubscription;
 
 export const CREDIT_PRODUCTS: Readonly<Record<string, CreditProduct>> = {
-  triptribe_credits_100: { credits: 100, kind: "pack" },
-  triptribe_credits_350: { credits: 350, kind: "pack" },
-  triptribe_credits_1000: { credits: 1000, kind: "pack" },
+  jhola_credits_100: { credits: 100, kind: "pack" },
+  jhola_credits_350: { credits: 350, kind: "pack" },
+  jhola_credits_1000: { credits: 1000, kind: "pack" },
   // Monthly: 300 credits each renewal. Unused ones roll over, but the subscription bucket is
   // capped at twice the monthly amount, so a renewal tops up to the cap rather than past it.
-  triptribe_monthly_300: { credits: 300, kind: "subscription", rolloverCap: 600 },
+  jhola_monthly_300: { credits: 300, kind: "subscription", rolloverCap: 600 },
 };
 
 /** The product's grant, or null for an id that isn't ours (or isn't a string). */

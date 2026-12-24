@@ -45,7 +45,7 @@ const Footer = () => {
             <Link to="/terms" className="hover:text-foreground">Terms of Service</Link>
             <Link to="/delete-account" className="hover:text-foreground">Delete account</Link>
           </nav>
-          © 2026 Trip Tribe. All rights reserved.
+          © 2026 Jhola. All rights reserved.
         </div>
       </div>
     </footer>

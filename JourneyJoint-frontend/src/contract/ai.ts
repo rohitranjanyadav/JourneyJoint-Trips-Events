@@ -1,4 +1,4 @@
-// GENERATED — copied from TripTribe-backend/contract by `npm run contract:sync`. Edit it there.
+// GENERATED — copied from JourneyJoint-backend/contract by `npm run contract:sync`. Edit it there.
 
 // contract/ai.ts — AI features: assistant threads, background jobs (chat, packing list, receipt
 // scan, trip plan) and itinerary proposals.

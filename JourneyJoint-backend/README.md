@@ -1,6 +1,6 @@
-# Trip Tribe — Backend
+# Jhola — Backend
 
-Express + MongoDB API for the Trip Tribe web and mobile apps. The full route contract is in
+Express + MongoDB API for the Jhola web and mobile apps. The full route contract is in
 [`route.md`](route.md); the interactive reference is served at `/api-docs`.
 
 Sign-in is email and password: `POST /api/auth/register` and `/api/auth/login` return a JWT
@@ -24,8 +24,8 @@ API calls from a synced copy. How to add or change a route: [`docs/types.md`](do
 | `npm run docs:validate` | the contract, the mounted Express routes and `/api-docs` list the same routes |
 | `npm run smoke` | end-to-end pass over the API against a running server (writes test data) |
 
-After changing `contract/`, run `npm run contract:sync` in `../TripTribe-frontend` and
-`../TripTribe-Mobile`.
+After changing `contract/`, run `npm run contract:sync` in `../JourneyJoint-frontend` and
+`../JourneyJoint-Mobile`.
 
 ## Run locally with Docker
 
@@ -39,7 +39,7 @@ docker compose up --build     # -d to run in the background
 | Service | URL |
 |---|---|
 | API | http://localhost:3000 (docs at `/api-docs`) |
-| MongoDB | `mongodb://localhost:27017/triptribe?directConnection=true` (Compass / mongosh) |
+| MongoDB | `mongodb://localhost:27017/jhola?directConnection=true` (Compass / mongosh) |
 | Inngest dev UI | http://localhost:8288 — only with `--profile inngest` |
 
 The source is bind-mounted and nodemon restarts the server on save, so there is no rebuild step
@@ -81,7 +81,7 @@ docker compose --profile inngest up
 
 ```bash
 docker compose logs -f backend        # follow server logs
-docker compose exec mongo mongosh triptribe
+docker compose exec mongo mongosh jhola
 docker compose down                   # stop; data is kept in the mongo-data volume
 docker compose down -v                # stop and wipe the database
 ```
@@ -96,7 +96,7 @@ npm run dev
 
 ## Pointing the apps at this backend
 
-- **Web** (`../TripTribe-frontend`): API base `http://localhost:3000`.
-- **Mobile** (`../TripTribe-Mobile`): `EXPO_PUBLIC_API_URL=http://localhost:3000` in its `.env`.
+- **Web** (`../JourneyJoint-frontend`): API base `http://localhost:3000`.
+- **Mobile** (`../JourneyJoint-Mobile`): `EXPO_PUBLIC_API_URL=http://localhost:3000` in its `.env`.
   In dev builds the app rewrites `localhost` to this Mac's LAN IP, so it works from the iOS
   Simulator and from a physical iPhone on the same Wi-Fi.

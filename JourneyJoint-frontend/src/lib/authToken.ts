@@ -7,7 +7,7 @@
  * still works for the life of the tab when it couldn't be saved.
  */
 
-const TOKEN_KEY = "triptribe.session-token"
+const TOKEN_KEY = "jhola.session-token"
 
 function load(): string | null {
   try {
